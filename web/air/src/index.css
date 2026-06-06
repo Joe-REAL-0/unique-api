@@ -7,7 +7,7 @@ body {
     -moz-osx-font-smoothing: grayscale;
     scrollbar-width: none;
     color: var(--semi-color-text-0) !important;
-    background-color: var( --semi-color-bg-0) !important;
+    background-color: var(--semi-color-bg-0) !important;
     height: 100%;
 }
 
@@ -16,17 +16,23 @@ body {
 }
 
 @media only screen and (max-width: 767px) {
-    .semi-table-tbody, .semi-table-row, .semi-table-row-cell {
-        display: block!important;
-        width: auto!important;
-        padding: 2px!important;
-    }
+
+    .semi-table-tbody,
+    .semi-table-row,
     .semi-table-row-cell {
-        border-bottom: 0!important;
+        display: block !important;
+        width: auto !important;
+        padding: 2px !important;
     }
+
+    .semi-table-row-cell {
+        border-bottom: 0 !important;
+    }
+
     .semi-table-tbody>.semi-table-row {
-        border-bottom: 1px solid rgba(0,0,0,.1);
+        border-bottom: 1px solid rgba(0, 0, 0, .1);
     }
+
     .semi-space {
         /*display: block!important;*/
         display: flex;
@@ -37,12 +43,12 @@ body {
     }
 }
 
-.semi-table-tbody > .semi-table-row > .semi-table-row-cell {
+.semi-table-tbody>.semi-table-row>.semi-table-row-cell {
     padding: 16px 14px;
 }
 
 .channel-table {
-    .semi-table-tbody > .semi-table-row > .semi-table-row-cell {
+    .semi-table-tbody>.semi-table-row>.semi-table-row-cell {
         padding: 16px 8px;
     }
 }
@@ -87,7 +93,9 @@ code {
 
 .main-content {
     padding: 4px;
-    height: 100%;
+    height: 90%;
+    position: absolute;
+    top: 8%;
 }
 
 .small-icon .icon {
@@ -112,5 +120,6 @@ body {
 
 /* 自定义滚动条样式 */
 body::-webkit-scrollbar {
-    width: 0;  /* 隐藏滚动条的宽度 */
+    width: 0;
+    /* 隐藏滚动条的宽度 */
 }

@@ -56,6 +56,9 @@ func CacheGetTokenByKey(key string) (*Token, error) {
 }
 
 func CacheGetUserGroup(id int) (group string, err error) {
+	if SingleTokenMode() {
+		return SingleUserGroup, nil
+	}
 	if !common.RedisEnabled {
 		return GetUserGroup(id)
 	}
@@ -74,6 +77,9 @@ func CacheGetUserGroup(id int) (group string, err error) {
 }
 
 func fetchAndUpdateUserQuota(ctx context.Context, id int) (quota int64, err error) {
+	if SingleTokenMode() {
+		return SingleUserQuota, nil
+	}
 	quota, err = GetUserQuota(id)
 	if err != nil {
 		return 0, err
@@ -86,6 +92,9 @@ func fetchAndUpdateUserQuota(ctx context.Context, id int) (quota int64, err erro
 }
 
 func CacheGetUserQuota(ctx context.Context, id int) (quota int64, err error) {
+	if SingleTokenMode() {
+		return SingleUserQuota, nil
+	}
 	if !common.RedisEnabled {
 		return GetUserQuota(id)
 	}
@@ -105,6 +114,9 @@ func CacheGetUserQuota(ctx context.Context, id int) (quota int64, err error) {
 }
 
 func CacheUpdateUserQuota(ctx context.Context, id int) error {
+	if SingleTokenMode() {
+		return nil
+	}
 	if !common.RedisEnabled {
 		return nil
 	}
@@ -117,6 +129,9 @@ func CacheUpdateUserQuota(ctx context.Context, id int) error {
 }
 
 func CacheDecreaseUserQuota(id int, quota int64) error {
+	if SingleTokenMode() {
+		return nil
+	}
 	if !common.RedisEnabled {
 		return nil
 	}
@@ -125,6 +140,9 @@ func CacheDecreaseUserQuota(id int, quota int64) error {
 }
 
 func CacheIsUserEnabled(userId int) (bool, error) {
+	if SingleTokenMode() {
+		return true, nil
+	}
 	if !common.RedisEnabled {
 		return IsUserEnabled(userId)
 	}

@@ -21,21 +21,63 @@ import (
 type LoginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+	Token    string `json:"token"`
 }
 
 func Login(c *gin.Context) {
-	if !config.PasswordLoginEnabled {
-		c.JSON(http.StatusOK, gin.H{
-			"message": "管理员关闭了密码登录",
-			"success": false,
-		})
-		return
-	}
 	var loginRequest LoginRequest
 	err := json.NewDecoder(c.Request.Body).Decode(&loginRequest)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"message": i18n.Translate(c, "invalid_parameter"),
+			"success": false,
+		})
+		return
+	}
+	if model.SingleTokenMode() {
+		loginToken := loginRequest.Token
+		if loginToken == "" {
+			loginToken = loginRequest.Password
+		}
+		loginToken = model.NormalizeTokenKey(loginToken)
+		if loginToken == "" || loginToken != model.NormalizeTokenKey(config.GetAPIToken()) {
+			c.JSON(http.StatusOK, gin.H{
+				"message": "令牌无效",
+				"success": false,
+			})
+			return
+		}
+		session := sessions.Default(c)
+		session.Set(model.SingleTokenSessionKey, loginToken)
+		session.Set("id", model.SingleUserId)
+		session.Set("username", model.SingleUserName)
+		session.Set("role", model.RoleRootUser)
+		session.Set("status", model.UserStatusEnabled)
+		if err := session.Save(); err != nil {
+			c.JSON(http.StatusOK, gin.H{
+				"message": "无法保存会话信息，请重试",
+				"success": false,
+			})
+			return
+		}
+		singleUser := model.SingleUser()
+		c.JSON(http.StatusOK, gin.H{
+			"message": "",
+			"success": true,
+			"data": gin.H{
+				"id":           singleUser.Id,
+				"username":     singleUser.Username,
+				"display_name": singleUser.DisplayName,
+				"role":         singleUser.Role,
+				"status":       singleUser.Status,
+				"token":        config.GetAPIToken(),
+			},
+		})
+		return
+	}
+	if !config.PasswordLoginEnabled {
+		c.JSON(http.StatusOK, gin.H{
+			"message": "管理员关闭了密码登录",
 			"success": false,
 		})
 		return
@@ -347,6 +389,15 @@ func GetAffCode(c *gin.Context) {
 }
 
 func GetSelf(c *gin.Context) {
+	if model.SingleTokenMode() {
+		singleUser := model.SingleUser()
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"message": "",
+			"data":    singleUser,
+		})
+		return
+	}
 	id := c.GetInt(ctxkey.Id)
 	user, err := model.GetUserById(id, false)
 	if err != nil {

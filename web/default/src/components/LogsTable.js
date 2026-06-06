@@ -5,15 +5,12 @@ import {
   Header,
   Label,
   Pagination,
-  Segment,
   Select,
   Table,
-  Popup,
 } from 'semantic-ui-react';
 import {
   API,
   copy,
-  isAdmin,
   showError,
   showSuccess,
   showWarning,
@@ -41,11 +38,6 @@ function renderTimestamp(timestamp, request_id) {
     </code>
   );
 }
-
-const MODE_OPTIONS = [
-  { key: 'all', text: '全部用户', value: 'all' },
-  { key: 'self', text: '当前用户', value: 'self' },
-];
 
 function renderType(type) {
   switch (type) {
@@ -138,7 +130,6 @@ const LogsTable = () => {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [searching, setSearching] = useState(false);
   const [logType, setLogType] = useState(0);
-  const isAdminUser = isAdmin();
   let now = new Date();
   const [inputs, setInputs] = useState({
     username: '',
@@ -175,20 +166,6 @@ const LogsTable = () => {
     setInputs((inputs) => ({ ...inputs, [name]: value }));
   };
 
-  const getLogSelfStat = async () => {
-    let localStartTimestamp = Date.parse(start_timestamp) / 1000;
-    let localEndTimestamp = Date.parse(end_timestamp) / 1000;
-    let res = await API.get(
-      `/api/log/self/stat?type=${logType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}`
-    );
-    const { success, message, data } = res.data;
-    if (success) {
-      setStat(data);
-    } else {
-      showError(message);
-    }
-  };
-
   const getLogStat = async () => {
     let localStartTimestamp = Date.parse(start_timestamp) / 1000;
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
@@ -205,11 +182,7 @@ const LogsTable = () => {
 
   const handleEyeClick = async () => {
     if (!showStat) {
-      if (isAdminUser) {
-        await getLogStat();
-      } else {
-        await getLogSelfStat();
-      }
+      await getLogStat();
     }
     setShowStat(!showStat);
   };
@@ -219,14 +192,9 @@ const LogsTable = () => {
   };
 
   const loadLogs = async (startIdx) => {
-    let url = '';
     let localStartTimestamp = Date.parse(start_timestamp) / 1000;
     let localEndTimestamp = Date.parse(end_timestamp) / 1000;
-    if (isAdminUser) {
-      url = `/api/log/?p=${startIdx}&type=${logType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}`;
-    } else {
-      url = `/api/log/self/?p=${startIdx}&type=${logType}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}`;
-    }
+    let url = `/api/log/?p=${startIdx}&type=${logType}&username=${username}&token_name=${token_name}&model_name=${model_name}&start_timestamp=${localStartTimestamp}&end_timestamp=${localEndTimestamp}&channel=${channel}`;
     const res = await API.get(url);
     const { success, message, data } = res.data;
     if (success) {
@@ -375,32 +343,28 @@ const LogsTable = () => {
             {t('log.buttons.submit')}
           </Form.Button>
         </Form.Group>
-        {isAdminUser && (
-          <>
-            <Form.Group>
-              <Form.Input
-                fluid
-                label={t('log.table.channel_id')}
-                size={'small'}
-                width={3}
-                value={channel}
-                placeholder={t('log.table.channel_id_placeholder')}
-                name='channel'
-                onChange={handleInputChange}
-              />
-              <Form.Input
-                fluid
-                label={t('log.table.username')}
-                size={'small'}
-                width={3}
-                value={username}
-                placeholder={t('log.table.username_placeholder')}
-                name='username'
-                onChange={handleInputChange}
-              />
-            </Form.Group>
-          </>
-        )}
+        <Form.Group>
+          <Form.Input
+            fluid
+            label={t('log.table.channel_id')}
+            size={'small'}
+            width={3}
+            value={channel}
+            placeholder={t('log.table.channel_id_placeholder')}
+            name='channel'
+            onChange={handleInputChange}
+          />
+          <Form.Input
+            fluid
+            label={t('log.table.username')}
+            size={'small'}
+            width={3}
+            value={username}
+            placeholder={t('log.table.username_placeholder')}
+            name='username'
+            onChange={handleInputChange}
+          />
+        </Form.Group>
         <Form.Input
           icon='search'
           placeholder={t('log.search')}
@@ -420,17 +384,15 @@ const LogsTable = () => {
             >
               {t('log.table.time')}
             </Table.HeaderCell>
-            {isAdminUser && (
-              <Table.HeaderCell
-                style={{ cursor: 'pointer' }}
-                onClick={() => {
-                  sortLog('channel');
-                }}
-                width={1}
-              >
-                {t('log.table.channel')}
-              </Table.HeaderCell>
-            )}
+            <Table.HeaderCell
+              style={{ cursor: 'pointer' }}
+              onClick={() => {
+                sortLog('channel');
+              }}
+              width={1}
+            >
+              {t('log.table.channel')}
+            </Table.HeaderCell>
             <Table.HeaderCell
               style={{ cursor: 'pointer' }}
               onClick={() => {
@@ -451,17 +413,15 @@ const LogsTable = () => {
             </Table.HeaderCell>
             {showUserTokenQuota() && (
               <>
-                {isAdminUser && (
-                  <Table.HeaderCell
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => {
-                      sortLog('username');
-                    }}
-                    width={2}
-                  >
-                    {t('log.table.username')}
-                  </Table.HeaderCell>
-                )}
+                <Table.HeaderCell
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => {
+                    sortLog('username');
+                  }}
+                  width={2}
+                >
+                  {t('log.table.username')}
+                </Table.HeaderCell>
                 <Table.HeaderCell
                   style={{ cursor: 'pointer' }}
                   onClick={() => {
@@ -517,42 +477,34 @@ const LogsTable = () => {
                   <Table.Cell>
                     {renderTimestamp(log.created_at, log.request_id)}
                   </Table.Cell>
-                  {isAdminUser && (
-                    <Table.Cell>
-                      {log.channel ? (
-                        <Label
-                          basic
-                          as={Link}
-                          to={`/channel/edit/${log.channel}`}
-                        >
-                          {log.channel}
-                        </Label>
-                      ) : (
-                        ''
-                      )}
-                    </Table.Cell>
-                  )}
+                  <Table.Cell>
+                    {log.channel ? (
+                      <Label
+                        basic
+                        as={Link}
+                        to={`/channel/edit/${log.channel}`}
+                      >
+                        {log.channel}
+                      </Label>
+                    ) : (
+                      ''
+                    )}
+                  </Table.Cell>
                   <Table.Cell>{renderType(log.type)}</Table.Cell>
                   <Table.Cell>
                     {log.model_name ? renderColorLabel(log.model_name) : ''}
                   </Table.Cell>
                   {showUserTokenQuota() && (
                     <>
-                      {isAdminUser && (
-                        <Table.Cell>
-                          {log.username ? (
-                            <Label
-                              basic
-                              as={Link}
-                              to={`/user/edit/${log.user_id}`}
-                            >
-                              {log.username}
-                            </Label>
-                          ) : (
-                            ''
-                          )}
-                        </Table.Cell>
-                      )}
+                      <Table.Cell>
+                        {log.username ? (
+                          <Label basic>
+                            {log.username}
+                          </Label>
+                        ) : (
+                          ''
+                        )}
+                      </Table.Cell>
                       <Table.Cell>
                         {log.token_name ? renderColorLabel(log.token_name) : ''}
                       </Table.Cell>

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"embed"
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -30,6 +32,9 @@ func main() {
 	common.Init()
 	logger.SetupLogger()
 	logger.SysLogf("One API %s started", common.Version)
+	if config.GetAPIToken() == "" {
+		logger.FatalLog("API_TOKEN is required in single-token mode")
+	}
 
 	if os.Getenv("GIN_MODE") != gin.DebugMode {
 		gin.SetMode(gin.ReleaseMode)
@@ -117,6 +122,38 @@ func main() {
 		port = strconv.Itoa(*common.Port)
 	}
 	logger.SysLogf("server started on http://localhost:%s", port)
+
+	// Start a goroutine to listen for stdin commands to hot-update API token.
+	go func() {
+		scanner := bufio.NewScanner(os.Stdin)
+		logger.SysLog("stdin command listener started")
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if line == "" {
+				continue
+			}
+			parts := strings.Fields(line)
+			cmd := parts[0]
+			switch cmd {
+			case "set-token", "reset-token", "token":
+				if len(parts) < 2 {
+					logger.SysLog("usage: set-token <token>")
+					continue
+				}
+				newToken := parts[1]
+				config.SetAPIToken(newToken)
+				logger.SysLogf("API token updated via stdin")
+			case "help":
+				logger.SysLog("commands: set-token <token> | help")
+			default:
+				logger.SysLogf("unknown command: %s", cmd)
+			}
+		}
+		if err := scanner.Err(); err != nil {
+			logger.SysLogf("stdin listener error: %v", err)
+		}
+	}()
+
 	err = server.Run(":" + port)
 	if err != nil {
 		logger.FatalLog("failed to start HTTP server: " + err.Error())

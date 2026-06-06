@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -36,7 +37,36 @@ type Token struct {
 	Subnet         *string `json:"subnet" gorm:"default:''"`           // allowed subnet
 }
 
+func buildSingleToken() *Token {
+	return &Token{
+		Id:             SingleTokenId,
+		UserId:         SingleUserId,
+		Key:            config.GetAPIToken(),
+		Status:         TokenStatusEnabled,
+		Name:           SingleTokenName,
+		CreatedTime:    helper.GetTimestamp(),
+		AccessedTime:   helper.GetTimestamp(),
+		ExpiredTime:    -1,
+		RemainQuota:    SingleUserQuota,
+		UnlimitedQuota: true,
+	}
+}
+
+func NormalizeTokenKey(raw string) string {
+	token := strings.TrimSpace(raw)
+	token = strings.TrimPrefix(token, "Bearer ")
+	token = strings.TrimPrefix(token, "sk-")
+	if token == "" {
+		return ""
+	}
+	parts := strings.Split(token, "-")
+	return parts[0]
+}
+
 func GetAllUserTokens(userId int, startIdx int, num int, order string) ([]*Token, error) {
+	if SingleTokenMode() {
+		return []*Token{buildSingleToken()}, nil
+	}
 	var tokens []*Token
 	var err error
 	query := DB.Where("user_id = ?", userId)
@@ -55,11 +85,24 @@ func GetAllUserTokens(userId int, startIdx int, num int, order string) ([]*Token
 }
 
 func SearchUserTokens(userId int, keyword string) (tokens []*Token, err error) {
+	if SingleTokenMode() {
+		return []*Token{buildSingleToken()}, nil
+	}
 	err = DB.Where("user_id = ?", userId).Where("name LIKE ?", keyword+"%").Find(&tokens).Error
 	return tokens, err
 }
 
 func ValidateUserToken(key string) (token *Token, err error) {
+	if SingleTokenMode() {
+		key = NormalizeTokenKey(key)
+		if key == "" {
+			return nil, errors.New("未提供令牌")
+		}
+		if key != NormalizeTokenKey(config.GetAPIToken()) {
+			return nil, errors.New("无效的令牌")
+		}
+		return buildSingleToken(), nil
+	}
 	if key == "" {
 		return nil, errors.New("未提供令牌")
 	}
@@ -104,6 +147,12 @@ func ValidateUserToken(key string) (token *Token, err error) {
 }
 
 func GetTokenByIds(id int, userId int) (*Token, error) {
+	if SingleTokenMode() {
+		if id == SingleTokenId && userId == SingleUserId {
+			return buildSingleToken(), nil
+		}
+		return nil, errors.New("id 或 userId 为空！")
+	}
 	if id == 0 || userId == 0 {
 		return nil, errors.New("id 或 userId 为空！")
 	}
@@ -114,6 +163,12 @@ func GetTokenByIds(id int, userId int) (*Token, error) {
 }
 
 func GetTokenById(id int) (*Token, error) {
+	if SingleTokenMode() {
+		if id == SingleTokenId {
+			return buildSingleToken(), nil
+		}
+		return nil, errors.New("id 为空！")
+	}
 	if id == 0 {
 		return nil, errors.New("id 为空！")
 	}
@@ -171,6 +226,9 @@ func DeleteTokenById(id int, userId int) (err error) {
 }
 
 func IncreaseTokenQuota(id int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	if quota < 0 {
 		return errors.New("quota 不能为负数！")
 	}
@@ -182,6 +240,9 @@ func IncreaseTokenQuota(id int, quota int64) (err error) {
 }
 
 func increaseTokenQuota(id int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	err = DB.Model(&Token{}).Where("id = ?", id).Updates(
 		map[string]interface{}{
 			"remain_quota":  gorm.Expr("remain_quota + ?", quota),
@@ -193,6 +254,9 @@ func increaseTokenQuota(id int, quota int64) (err error) {
 }
 
 func DecreaseTokenQuota(id int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	if quota < 0 {
 		return errors.New("quota 不能为负数！")
 	}
@@ -204,6 +268,9 @@ func DecreaseTokenQuota(id int, quota int64) (err error) {
 }
 
 func decreaseTokenQuota(id int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	err = DB.Model(&Token{}).Where("id = ?", id).Updates(
 		map[string]interface{}{
 			"remain_quota":  gorm.Expr("remain_quota - ?", quota),
@@ -215,6 +282,9 @@ func decreaseTokenQuota(id int, quota int64) (err error) {
 }
 
 func PreConsumeTokenQuota(tokenId int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	if quota < 0 {
 		return errors.New("quota 不能为负数！")
 	}
@@ -280,6 +350,9 @@ func PreConsumeTokenQuota(tokenId int, quota int64) (err error) {
 }
 
 func PostConsumeTokenQuota(tokenId int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	token, err := GetTokenById(tokenId)
 	if err != nil {
 		return err

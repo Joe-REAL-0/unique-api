@@ -1,32 +1,30 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { Container } from 'semantic-ui-react';
-import App from './App';
+import { StatusProvider } from './context/Status';
+import { AuthProvider } from './context/Auth';
 import Header from './components/Header';
 import Footer from './components/Footer';
-import 'semantic-ui-css/semantic.min.css';
-import './index.css';
-import { UserProvider } from './context/User';
+import App from './App';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { StatusProvider } from './context/Status';
+import 'semantic-ui-css/semantic.min.css';
+import './index.css';
 import './i18n';
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
+ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <StatusProvider>
-      <UserProvider>
+      <AuthProvider>
         <BrowserRouter>
           <Header />
-          <Container className={'main-content'}>
+          <div className='main-content'>
             <App />
-          </Container>
+          </div>
           <ToastContainer />
           <Footer />
         </BrowserRouter>
-      </UserProvider>
+      </AuthProvider>
     </StatusProvider>
   </React.StrictMode>
 );

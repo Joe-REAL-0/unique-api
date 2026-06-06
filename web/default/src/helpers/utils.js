@@ -9,22 +9,16 @@ const HTMLToastContent = ({ htmlContent }) => {
 export default HTMLToastContent;
 
 export function isAdmin() {
-  let user = localStorage.getItem('user');
-  if (!user) return false;
-  user = JSON.parse(user);
-  return user.role >= 10;
+  return true;
 }
 
 export function isRoot() {
-  let user = localStorage.getItem('user');
-  if (!user) return false;
-  user = JSON.parse(user);
-  return user.role >= 100;
+  return true;
 }
 
 export function getSystemName() {
   let system_name = localStorage.getItem('system_name');
-  if (!system_name) return 'One API';
+  if (!system_name) return 'Unique API';
   return system_name;
 }
 
@@ -80,8 +74,7 @@ export function showError(error) {
     if (error.name === 'AxiosError') {
       switch (error.response.status) {
         case 401:
-          // toast.error('错误：未登录或登录已过期，请重新登录！', showErrorOptions);
-          window.location.href = '/login?expired=true';
+          toast.error('错误：API Token 无效或未配置！', showErrorOptions);
           break;
         case 429:
           toast.error('错误：请求次数过多，请稍后再试！', showErrorOptions);

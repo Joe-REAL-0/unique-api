@@ -29,25 +29,35 @@ const Footer = () => {
   }, []);
 
   return (
-    <Segment vertical>
-      <Container textAlign='center' style={{ color: '#666666' }}>
+    <Segment
+      vertical
+      style={{
+        border: 'none',
+        boxShadow: 'none',
+        background: 'transparent',
+        padding: '20px 0',
+        margin: 0,
+      }}
+    >
+      <Container textAlign='center' style={{ color: '#94a3b8' }}>
         {footer ? (
           <div
             className='custom-footer'
             dangerouslySetInnerHTML={{ __html: footer }}
-          ></div>
+          />
         ) : (
           <div className='custom-footer'>
-            <a href='https://github.com/songquanpeng/one-api' target='_blank'>
-              {systemName} {process.env.REACT_APP_VERSION}{' '}
-            </a>
-            {t('footer.built_by')}{' '}
-            <a href='https://github.com/songquanpeng' target='_blank'>
-              {t('footer.built_by_name')}
-            </a>{' '}
-            {t('footer.license')}{' '}
-            <a href='https://opensource.org/licenses/mit-license.php'>
-              {t('footer.mit')}
+            <span>
+              {systemName} {process.env.REACT_APP_VERSION}
+            </span>
+            <span style={{ margin: '0 8px', opacity: 0.5 }}>|</span>
+            <a
+              href='https://github.com/Joe-REAL-0/unique-api'
+              target='_blank'
+              rel='noopener noreferrer'
+              style={{ fontWeight: 600, color: '#6366f1' }}
+            >
+              Unique API
             </a>
           </div>
         )}

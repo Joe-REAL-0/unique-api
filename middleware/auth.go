@@ -5,15 +5,53 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/songquanpeng/one-api/common/blacklist"
+	"github.com/songquanpeng/one-api/common/config"
 	"github.com/songquanpeng/one-api/common/ctxkey"
 	"github.com/songquanpeng/one-api/common/network"
 	"github.com/songquanpeng/one-api/model"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
 func authHelper(c *gin.Context, minRole int) {
 	session := sessions.Default(c)
+	if model.SingleTokenMode() {
+		if sessionToken, ok := session.Get(model.SingleTokenSessionKey).(string); ok && tokenMatches(sessionToken) {
+			if model.RoleRootUser < minRole {
+				c.JSON(http.StatusOK, gin.H{
+					"success": false,
+					"message": "无权进行此操作，权限不足",
+				})
+				c.Abort()
+				return
+			}
+			c.Set(ctxkey.Username, model.SingleUserName)
+			c.Set(ctxkey.Role, model.RoleRootUser)
+			c.Set(ctxkey.Id, model.SingleUserId)
+			c.Set(ctxkey.Status, model.UserStatusEnabled)
+			c.Next()
+			return
+		}
+		if session.Get(model.SingleTokenSessionKey) != nil {
+			session.Clear()
+			_ = session.Save()
+		}
+		_, _, ok := ensureSingleToken(c, true)
+		if !ok {
+			return
+		}
+		if model.RoleRootUser < minRole {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": "无权进行此操作，权限不足",
+			})
+			c.Abort()
+			return
+		}
+		c.Next()
+		return
+	}
 	username := session.Get("username")
 	role := session.Get("role")
 	id := session.Get("id")
@@ -64,9 +102,9 @@ func authHelper(c *gin.Context, minRole int) {
 		c.Abort()
 		return
 	}
-	c.Set("username", username)
-	c.Set("role", role)
-	c.Set("id", id)
+	c.Set(ctxkey.Username, username)
+	c.Set(ctxkey.Role, role)
+	c.Set(ctxkey.Id, id)
 	c.Next()
 }
 
@@ -90,6 +128,31 @@ func RootAuth() func(c *gin.Context) {
 
 func TokenAuth() func(c *gin.Context) {
 	return func(c *gin.Context) {
+		if model.SingleTokenMode() {
+			_, channelId, ok := ensureSingleToken(c, false)
+			if !ok {
+				return
+			}
+			requestModel, err := getRequestModel(c)
+			if err != nil && shouldCheckModel(c) {
+				abortWithMessage(c, http.StatusBadRequest, err.Error())
+				return
+			}
+			c.Set(ctxkey.RequestModel, requestModel)
+			c.Set(ctxkey.TokenId, model.SingleTokenId)
+			c.Set(ctxkey.TokenName, model.SingleTokenName)
+			if channelId != "" {
+				c.Set(ctxkey.SpecificChannelId, channelId)
+			}
+
+			// set channel id for proxy relay
+			if channelId := c.Param("channelid"); channelId != "" {
+				c.Set(ctxkey.SpecificChannelId, channelId)
+			}
+
+			c.Next()
+			return
+		}
 		ctx := c.Request.Context()
 		key := c.Request.Header.Get("Authorization")
 		key = strings.TrimPrefix(key, "Bearer ")
@@ -148,6 +211,73 @@ func TokenAuth() func(c *gin.Context) {
 
 		c.Next()
 	}
+}
+
+func ensureSingleToken(c *gin.Context, legacyJSON bool) (token string, channelId string, ok bool) {
+	if config.GetAPIToken() == "" {
+		if legacyJSON {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": "API_TOKEN 未配置",
+			})
+			c.Abort()
+			return "", "", false
+		}
+		abortWithMessage(c, http.StatusUnauthorized, "API_TOKEN 未配置")
+		return "", "", false
+	}
+	token, channelId = extractTokenAndChannel(c.Request.Header.Get("Authorization"))
+	if token == "" {
+		if legacyJSON {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": "未提供令牌",
+			})
+			c.Abort()
+			return "", "", false
+		}
+		abortWithMessage(c, http.StatusUnauthorized, "未提供令牌")
+		return "", "", false
+	}
+	if !tokenMatches(token) {
+		if legacyJSON {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": "无效的令牌",
+			})
+			c.Abort()
+			return "", "", false
+		}
+		abortWithMessage(c, http.StatusUnauthorized, "无效的令牌")
+		return "", "", false
+	}
+	c.Set(ctxkey.Username, model.SingleUserName)
+	c.Set(ctxkey.Role, model.RoleRootUser)
+	c.Set(ctxkey.Id, model.SingleUserId)
+	c.Set(ctxkey.Status, model.UserStatusEnabled)
+	return token, channelId, true
+}
+
+func extractTokenAndChannel(authHeader string) (token string, channelId string) {
+	token = strings.TrimSpace(authHeader)
+	token = strings.TrimPrefix(token, "Bearer ")
+	token = strings.TrimPrefix(token, "sk-")
+	if token == "" {
+		return "", ""
+	}
+	parts := strings.Split(token, "-")
+	token = parts[0]
+	if len(parts) > 1 {
+		if _, err := strconv.Atoi(parts[1]); err == nil {
+			channelId = parts[1]
+		}
+	}
+	return token, channelId
+}
+
+func tokenMatches(token string) bool {
+	expected := model.NormalizeTokenKey(config.GetAPIToken())
+	return model.NormalizeTokenKey(token) != "" && model.NormalizeTokenKey(token) == expected
 }
 
 func shouldCheckModel(c *gin.Context) bool {

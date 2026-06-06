@@ -26,6 +26,21 @@ var DisplayTokenStatEnabled = true
 
 var SessionSecret = uuid.New().String()
 
+var apiToken = env.String("API_TOKEN", "")
+var apiTokenRWMutex sync.RWMutex
+
+func GetAPIToken() string {
+	apiTokenRWMutex.RLock()
+	defer apiTokenRWMutex.RUnlock()
+	return apiToken
+}
+
+func SetAPIToken(token string) {
+	apiTokenRWMutex.Lock()
+	apiToken = strings.TrimSpace(token)
+	apiTokenRWMutex.Unlock()
+}
+
 var OptionMap map[string]string
 var OptionMapRWMutex sync.RWMutex
 

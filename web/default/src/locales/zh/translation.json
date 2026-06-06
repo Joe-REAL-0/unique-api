@@ -414,25 +414,35 @@
   "dashboard": {
     "charts": {
       "requests": {
-        "title": "模型请求趋势",
+        "title": "请求次数",
         "tooltip": "请求次数"
       },
       "quota": {
-        "title": "额度消费趋势",
+        "title": "额度消耗",
         "tooltip": "消费额度"
       },
       "tokens": {
-        "title": "Token 消费趋势",
+        "title": "Token 用量",
         "tooltip": "Token 数量"
       }
     },
     "statistics": {
-      "title": "统计",
+      "title": "近 7 日模型 Token 消耗",
       "tooltip": {
         "date": "日期",
         "value": "数值"
       }
-    }
+    },
+    "model_quota": {
+      "title": "模型额度分布"
+    },
+    "request_trend": {
+      "title": "请求与额度趋势",
+      "requests": "请求次数",
+      "quota": "额度消耗"
+    },
+    "today": "今日",
+    "last_7_days": "近 7 日"
   },
   "setting": {
     "title": "系统设置",
@@ -724,12 +734,34 @@
     }
   },
   "about": {
-    "title": "关于",
-    "description": "One API 是一个开源的接口管理和代理平台。",
-    "repository": "项目地址：",
-    "loading_failed": "加载失败"
+    "title": "关于 Unique API",
+    "description": "Unique API 是一个基于 One API 改造的个人 API 中转站，专为个人使用设计。",
+    "repository": "基于 One API 开源项目",
+    "loading_failed": "加载失败",
+    "features": {
+      "token": {
+        "title": "统一令牌认证",
+        "desc": "全局使用同一个自定义令牌，简化认证流程，无需管理多个 API Key。"
+      },
+      "relay": {
+        "title": "API 中转代理",
+        "desc": "将请求智能路由到多个后端渠道，实现负载均衡和故障转移。"
+      },
+      "prompt": {
+        "title": "系统提示词定制",
+        "desc": "支持为不同模型设置自定义系统提示词，灵活控制模型行为。"
+      },
+      "channel": {
+        "title": "多渠道管理",
+        "desc": "统一管理多个 AI 服务商的 API，一处配置即可全局使用。"
+      }
+    },
+    "tech_title": "技术说明",
+    "tech_desc": "本项目基于 One API 开源项目进行深度定制改造，专注于个人使用场景，移除了多用户管理等冗余功能，优化了单用户体验。"
   },
   "footer": {
+    "powered_by": "Powered by Unique API",
+    "based_on": "基于 One API",
     "built_by": "由",
     "built_by_name": "JustSong",
     "license": "构建，源代码遵循",
@@ -737,19 +769,19 @@
   },
   "home": {
     "welcome": {
-      "title": "欢迎使用 One API",
-      "description": "One API 是一个 LLM API 接口管理和分发系统，可以帮助您更好地管理和使用各大厂商的 LLM API。",
-      "login_notice": "如需使用，请先登录或注册。"
+      "title": "Unique API",
+      "description": "你的个人 AI API 中转站 —— 统一令牌、智能路由、提示词定制",
+      "login_notice": "请先验证令牌以访问管理功能。"
     },
     "system_status": {
-      "title": "系统状况",
+      "title": "系统信息",
       "info": {
         "title": "系统信息",
-        "name": "名称：",
-        "version": "版本：",
-        "source": "源码：",
+        "name": "名称",
+        "version": "版本",
+        "source": "源码",
         "source_link": "GitHub 仓库",
-        "start_time": "启动时间："
+        "start_time": "启动时间"
       },
       "config": {
         "title": "系统配置",

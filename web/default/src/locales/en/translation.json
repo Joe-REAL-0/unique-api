@@ -414,25 +414,35 @@
   "dashboard": {
     "charts": {
       "requests": {
-        "title": "Model Request Trend",
+        "title": "Requests",
         "tooltip": "Request Count"
       },
       "quota": {
-        "title": "Quota Usage Trend",
+        "title": "Quota Used",
         "tooltip": "Quota Used"
       },
       "tokens": {
-        "title": "Token Usage Trend",
+        "title": "Token Usage",
         "tooltip": "Token Count"
       }
     },
     "statistics": {
-      "title": "Statistics",
+      "title": "Model Token Usage (7 Days)",
       "tooltip": {
         "date": "Date",
         "value": "Value"
       }
-    }
+    },
+    "model_quota": {
+      "title": "Quota by Model"
+    },
+    "request_trend": {
+      "title": "Request & Quota Trend",
+      "requests": "Requests",
+      "quota": "Quota Used"
+    },
+    "today": "Today",
+    "last_7_days": "Last 7 Days"
   },
   "setting": {
     "title": "System Settings",
@@ -707,9 +717,9 @@
           "placeholder": "Enter homepage content here, supports Markdown & HTML code. Status information will not be shown after setting. If a link is entered, it will be used as the src attribute of an iframe, allowing you to set any webpage as homepage."
         },
         "about": {
-          "title": "About System",
-          "description": "You can set about content in settings page, supports HTML & Markdown",
-          "repository": "Project Repository:",
+          "title": "About",
+          "description": "Unique API is a personal API relay station based on One API, designed for personal use.",
+          "repository": "Based on One API open-source project",
           "loading_failed": "Failed to load about content..."
         },
         "footer": {
@@ -728,6 +738,8 @@
     }
   },
   "footer": {
+    "powered_by": "Powered by Unique API",
+    "based_on": "Based on One API",
     "built_by": "built by",
     "built_by_name": "JustSong",
     "license": ", source code is licensed under the",
@@ -735,19 +747,19 @@
   },
   "home": {
     "welcome": {
-      "title": "Welcome to One API",
-      "description": "One API is a LLM API management and distribution system that helps you better manage and use LLM APIs from various providers.",
-      "login_notice": "To use the service, please login or register first."
+      "title": "Unique API",
+      "description": "Your personal AI API relay — unified token, smart routing, prompt customization",
+      "login_notice": "Please verify your token to access management features."
     },
     "system_status": {
-      "title": "System Status",
+      "title": "System Info",
       "info": {
         "title": "System Information",
-        "name": "Name: ",
-        "version": "Version: ",
-        "source": "Source: ",
+        "name": "Name",
+        "version": "Version",
+        "source": "Source",
         "source_link": "GitHub Repository",
-        "start_time": "Start Time: "
+        "start_time": "Start Time"
       },
       "config": {
         "title": "System Configuration",

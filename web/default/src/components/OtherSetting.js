@@ -1,17 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Button,
   Divider,
   Form,
   Grid,
   Header,
-  Message,
-  Modal,
 } from 'semantic-ui-react';
 import { Link } from 'react-router-dom';
-import { API, showError, showSuccess, verifyJSON } from '../helpers';
-import { marked } from 'marked';
+import { API, showError } from '../helpers';
 
 const OtherSetting = () => {
   const { t } = useTranslation();
@@ -25,11 +21,6 @@ const OtherSetting = () => {
     Theme: '',
   });
   let [loading, setLoading] = useState(false);
-  const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const [updateData, setUpdateData] = useState({
-    tag_name: '',
-    content: '',
-  });
 
   const getOptions = async () => {
     const res = await API.get('/api/option/');
@@ -53,10 +44,7 @@ const OtherSetting = () => {
 
   const updateOption = async (key, value) => {
     setLoading(true);
-    const res = await API.put('/api/option/', {
-      key,
-      value,
-    });
+    const res = await API.put('/api/option/', { key, value });
     const { success, message } = res.data;
     if (success) {
       setInputs((inputs) => ({ ...inputs, [key]: value }));
@@ -70,55 +58,24 @@ const OtherSetting = () => {
     setInputs((inputs) => ({ ...inputs, [name]: value }));
   };
 
-  const submitNotice = async () => {
-    await updateOption('Notice', inputs.Notice);
-  };
-
-  const submitSystemName = async () => {
-    await updateOption('SystemName', inputs.SystemName);
-  };
-
-  const submitTheme = async () => {
-    await updateOption('Theme', inputs.Theme);
-  };
-
-  const submitLogo = async () => {
-    await updateOption('Logo', inputs.Logo);
-  };
-
-  const submitAbout = async () => {
-    await updateOption('About', inputs.About);
-  };
-
   const submitOption = async (key) => {
     await updateOption(key, inputs[key]);
   };
 
-  const openGitHubRelease = () => {
-    window.location = 'https://github.com/songquanpeng/one-api/releases/latest';
-  };
-
-  const checkUpdate = async () => {
-    const res = await API.get(
-      'https://api.github.com/repos/songquanpeng/one-api/releases/latest'
-    );
-    const { tag_name, body } = res.data;
-    if (tag_name === process.env.REACT_APP_VERSION) {
-      showSuccess(`已是最新版本：${tag_name}`);
-    } else {
-      setUpdateData({
-        tag_name: tag_name,
-        content: marked.parse(body),
-      });
-      setShowUpdateModal(true);
-    }
+  const saveBtnStyle = {
+    backgroundColor: '#6366f1',
+    color: 'white',
+    borderRadius: '8px',
+    fontWeight: 500,
   };
 
   return (
     <Grid columns={1}>
       <Grid.Column>
         <Form loading={loading}>
-          <Header as='h3'>{t('setting.other.notice.title')}</Header>
+          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+            {t('setting.other.notice.title')}
+          </Header>
           <Form.Group widths='equal'>
             <Form.TextArea
               label={t('setting.other.notice.content')}
@@ -129,12 +86,14 @@ const OtherSetting = () => {
               style={{ minHeight: 100, fontFamily: 'JetBrains Mono, Consolas' }}
             />
           </Form.Group>
-          <Form.Button onClick={submitNotice}>
+          <Form.Button onClick={() => updateOption('Notice', inputs.Notice)} style={saveBtnStyle}>
             {t('setting.other.notice.buttons.save')}
           </Form.Button>
 
           <Divider />
-          <Header as='h3'>{t('setting.other.system.title')}</Header>
+          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+            {t('setting.other.system.title')}
+          </Header>
           <Form.Group widths='equal'>
             <Form.Input
               label={t('setting.other.system.name')}
@@ -144,7 +103,7 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={submitSystemName}>
+          <Form.Button onClick={() => updateOption('SystemName', inputs.SystemName)} style={saveBtnStyle}>
             {t('setting.other.system.buttons.save_name')}
           </Form.Button>
           <Form.Group widths='equal'>
@@ -164,7 +123,7 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={submitTheme}>
+          <Form.Button onClick={() => updateOption('Theme', inputs.Theme)} style={saveBtnStyle}>
             {t('setting.other.system.buttons.save_theme')}
           </Form.Button>
           <Form.Group widths='equal'>
@@ -177,12 +136,14 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={submitLogo}>
+          <Form.Button onClick={() => updateOption('Logo', inputs.Logo)} style={saveBtnStyle}>
             {t('setting.other.system.buttons.save_logo')}
           </Form.Button>
 
           <Divider />
-          <Header as='h3'>{t('setting.other.content.title')}</Header>
+          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+            {t('setting.other.content.title')}
+          </Header>
           <Form.Group widths='equal'>
             <Form.TextArea
               label={t('setting.other.content.homepage.title')}
@@ -193,7 +154,7 @@ const OtherSetting = () => {
               style={{ minHeight: 150, fontFamily: 'JetBrains Mono, Consolas' }}
             />
           </Form.Group>
-          <Form.Button onClick={() => submitOption('HomePageContent')}>
+          <Form.Button onClick={() => submitOption('HomePageContent')} style={saveBtnStyle}>
             {t('setting.other.content.buttons.save_homepage')}
           </Form.Button>
           <Form.Group widths='equal'>
@@ -206,10 +167,9 @@ const OtherSetting = () => {
               style={{ minHeight: 150, fontFamily: 'JetBrains Mono, Consolas' }}
             />
           </Form.Group>
-          <Form.Button onClick={submitAbout}>
+          <Form.Button onClick={() => updateOption('About', inputs.About)} style={saveBtnStyle}>
             {t('setting.other.content.buttons.save_about')}
           </Form.Button>
-          <Message>{t('setting.other.copyright.notice')}</Message>
           <Form.Group widths='equal'>
             <Form.Input
               label={t('setting.other.content.footer.title')}
@@ -219,33 +179,11 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={() => submitOption('Footer')}>
+          <Form.Button onClick={() => submitOption('Footer')} style={saveBtnStyle}>
             {t('setting.other.content.buttons.save_footer')}
           </Form.Button>
         </Form>
       </Grid.Column>
-      <Modal
-        onClose={() => setShowUpdateModal(false)}
-        onOpen={() => setShowUpdateModal(true)}
-        open={showUpdateModal}
-      >
-        <Modal.Header>新版本：{updateData.tag_name}</Modal.Header>
-        <Modal.Content>
-          <Modal.Description>
-            <div dangerouslySetInnerHTML={{ __html: updateData.content }}></div>
-          </Modal.Description>
-        </Modal.Content>
-        <Modal.Actions>
-          <Button onClick={() => setShowUpdateModal(false)}>关闭</Button>
-          <Button
-            content='详情'
-            onClick={() => {
-              setShowUpdateModal(false);
-              openGitHubRelease();
-            }}
-          />
-        </Modal.Actions>
-      </Modal>
     </Grid>
   );
 };

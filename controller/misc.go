@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gin-contrib/sessions"
 	"github.com/songquanpeng/one-api/common"
 	"github.com/songquanpeng/one-api/common/config"
 	"github.com/songquanpeng/one-api/common/i18n"
@@ -14,6 +15,50 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+type AuthVerifyRequest struct {
+	Token string `json:"token"`
+}
+
+func AuthVerify(c *gin.Context) {
+	var req AuthVerifyRequest
+	err := json.NewDecoder(c.Request.Body).Decode(&req)
+	if err != nil || req.Token == "" {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "请提供有效的 Token",
+		})
+		return
+	}
+	token := model.NormalizeTokenKey(req.Token)
+	if token == "" || token != model.NormalizeTokenKey(config.GetAPIToken()) {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "Token 无效",
+		})
+		return
+	}
+	session := sessions.Default(c)
+	session.Set(model.SingleTokenSessionKey, token)
+	session.Set("id", model.SingleUserId)
+	session.Set("username", model.SingleUserName)
+	session.Set("role", model.RoleRootUser)
+	session.Set("status", model.UserStatusEnabled)
+	if err := session.Save(); err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "无法保存会话，请重试",
+		})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "认证成功",
+		"data": gin.H{
+			"token": config.GetAPIToken(),
+		},
+	})
+}
 
 func GetStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{

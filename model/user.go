@@ -310,6 +310,9 @@ func ResetUserPasswordByEmail(email string, password string) error {
 }
 
 func IsAdmin(userId int) bool {
+	if SingleTokenMode() {
+		return true
+	}
 	if userId == 0 {
 		return false
 	}
@@ -323,6 +326,9 @@ func IsAdmin(userId int) bool {
 }
 
 func IsUserEnabled(userId int) (bool, error) {
+	if SingleTokenMode() {
+		return true, nil
+	}
 	if userId == 0 {
 		return false, errors.New("user id is empty")
 	}
@@ -335,6 +341,22 @@ func IsUserEnabled(userId int) (bool, error) {
 }
 
 func ValidateAccessToken(token string) (user *User) {
+	if SingleTokenMode() {
+		token = NormalizeTokenKey(token)
+		if token == "" {
+			return nil
+		}
+		if token != NormalizeTokenKey(config.GetAPIToken()) {
+			return nil
+		}
+		return &User{
+			Id:          SingleUserId,
+			Username:    SingleUserName,
+			DisplayName: SingleUserName,
+			Role:        RoleRootUser,
+			Status:      UserStatusEnabled,
+		}
+	}
 	if token == "" {
 		return nil
 	}
@@ -347,21 +369,33 @@ func ValidateAccessToken(token string) (user *User) {
 }
 
 func GetUserQuota(id int) (quota int64, err error) {
+	if SingleTokenMode() {
+		return SingleUserQuota, nil
+	}
 	err = DB.Model(&User{}).Where("id = ?", id).Select("quota").Find(&quota).Error
 	return quota, err
 }
 
 func GetUserUsedQuota(id int) (quota int64, err error) {
+	if SingleTokenMode() {
+		return 0, nil
+	}
 	err = DB.Model(&User{}).Where("id = ?", id).Select("used_quota").Find(&quota).Error
 	return quota, err
 }
 
 func GetUserEmail(id int) (email string, err error) {
+	if SingleTokenMode() {
+		return "", nil
+	}
 	err = DB.Model(&User{}).Where("id = ?", id).Select("email").Find(&email).Error
 	return email, err
 }
 
 func GetUserGroup(id int) (group string, err error) {
+	if SingleTokenMode() {
+		return SingleUserGroup, nil
+	}
 	groupCol := "`group`"
 	if common.UsingPostgreSQL {
 		groupCol = `"group"`
@@ -372,6 +406,9 @@ func GetUserGroup(id int) (group string, err error) {
 }
 
 func IncreaseUserQuota(id int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	if quota < 0 {
 		return errors.New("quota 不能为负数！")
 	}
@@ -388,6 +425,9 @@ func increaseUserQuota(id int, quota int64) (err error) {
 }
 
 func DecreaseUserQuota(id int, quota int64) (err error) {
+	if SingleTokenMode() {
+		return nil
+	}
 	if quota < 0 {
 		return errors.New("quota 不能为负数！")
 	}
@@ -404,11 +444,17 @@ func decreaseUserQuota(id int, quota int64) (err error) {
 }
 
 func GetRootUserEmail() (email string) {
+	if SingleTokenMode() {
+		return ""
+	}
 	DB.Model(&User{}).Where("role = ?", RoleRootUser).Select("email").Find(&email)
 	return email
 }
 
 func UpdateUserUsedQuotaAndRequestCount(id int, quota int64) {
+	if SingleTokenMode() {
+		return
+	}
 	if config.BatchUpdateEnabled {
 		addNewRecord(BatchUpdateTypeUsedQuota, id, quota)
 		addNewRecord(BatchUpdateTypeRequestCount, id, 1)
@@ -418,6 +464,9 @@ func UpdateUserUsedQuotaAndRequestCount(id int, quota int64) {
 }
 
 func updateUserUsedQuotaAndRequestCount(id int, quota int64, count int) {
+	if SingleTokenMode() {
+		return
+	}
 	err := DB.Model(&User{}).Where("id = ?", id).Updates(
 		map[string]interface{}{
 			"used_quota":    gorm.Expr("used_quota + ?", quota),
@@ -430,6 +479,9 @@ func updateUserUsedQuotaAndRequestCount(id int, quota int64, count int) {
 }
 
 func updateUserUsedQuota(id int, quota int64) {
+	if SingleTokenMode() {
+		return
+	}
 	err := DB.Model(&User{}).Where("id = ?", id).Updates(
 		map[string]interface{}{
 			"used_quota": gorm.Expr("used_quota + ?", quota),
@@ -441,6 +493,9 @@ func updateUserUsedQuota(id int, quota int64) {
 }
 
 func updateUserRequestCount(id int, count int) {
+	if SingleTokenMode() {
+		return
+	}
 	err := DB.Model(&User{}).Where("id = ?", id).Update("request_count", gorm.Expr("request_count + ?", count)).Error
 	if err != nil {
 		logger.SysError("failed to update user request count: " + err.Error())
@@ -448,6 +503,9 @@ func updateUserRequestCount(id int, count int) {
 }
 
 func GetUsernameById(id int) (username string) {
+	if SingleTokenMode() {
+		return SingleUserName
+	}
 	DB.Model(&User{}).Where("id = ?", id).Select("username").Find(&username)
 	return username
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card } from 'semantic-ui-react';
+import { Card, Header, Icon } from 'semantic-ui-react';
 import { API, showError } from '../../helpers';
 import { marked } from 'marked';
 
@@ -31,43 +31,82 @@ const About = () => {
     displayAbout().then();
   }, []);
 
+  if (aboutLoaded && about !== '') {
+    if (about.startsWith('https://')) {
+      return (
+        <iframe
+          src={about}
+          style={{ width: '100%', height: '100vh', border: 'none' }}
+        />
+      );
+    }
+    return (
+      <div className="about-container">
+        <div
+          style={{ fontSize: 'larger' }}
+          dangerouslySetInnerHTML={{ __html: about }}
+        ></div>
+      </div>
+    );
+  }
+
   return (
-    <>
-      {aboutLoaded && about === '' ? (
-        <div className='dashboard-container'>
-          <Card fluid className='chart-card'>
-            <Card.Content>
-              <Card.Header className='header'>{t('about.title')}</Card.Header>
-              <p>{t('about.description')}</p>
-              {t('about.repository')}
-              <a href='https://github.com/songquanpeng/one-api'>
-                https://github.com/songquanpeng/one-api
-              </a>
-            </Card.Content>
-          </Card>
+    <div className='about-container'>
+      <div className='about-hero'>
+        <h1>{t('about.title')}</h1>
+        <p>{t('about.description')}</p>
+      </div>
+
+      <div className='about-features'>
+        <div className='feature-card'>
+          <div className='feature-icon'>
+            <Icon name='key' />
+          </div>
+          <div className='feature-title'>{t('about.features.token.title')}</div>
+          <div className='feature-desc'>{t('about.features.token.desc')}</div>
         </div>
-      ) : (
-        <>
-          {about.startsWith('https://') ? (
-            <iframe
-              src={about}
-              style={{ width: '100%', height: '100vh', border: 'none' }}
-            />
-          ) : (
-            <div className='dashboard-container'>
-              <Card fluid className='chart-card'>
-                <Card.Content>
-                  <div
-                    style={{ fontSize: 'larger' }}
-                    dangerouslySetInnerHTML={{ __html: about }}
-                  ></div>
-                </Card.Content>
-              </Card>
-            </div>
-          )}
-        </>
-      )}
-    </>
+
+        <div className='feature-card'>
+          <div className='feature-icon'>
+            <Icon name='random' />
+          </div>
+          <div className='feature-title'>{t('about.features.relay.title')}</div>
+          <div className='feature-desc'>{t('about.features.relay.desc')}</div>
+        </div>
+
+        <div className='feature-card'>
+          <div className='feature-icon'>
+            <Icon name='terminal' />
+          </div>
+          <div className='feature-title'>{t('about.features.prompt.title')}</div>
+          <div className='feature-desc'>{t('about.features.prompt.desc')}</div>
+        </div>
+
+        <div className='feature-card'>
+          <div className='feature-icon'>
+            <Icon name='sitemap' />
+          </div>
+          <div className='feature-title'>{t('about.features.channel.title')}</div>
+          <div className='feature-desc'>{t('about.features.channel.desc')}</div>
+        </div>
+      </div>
+
+      <Card fluid className='tech-section'>
+        <Card.Content>
+          <Header as='h3'>{t('about.tech_title')}</Header>
+          <div style={{ lineHeight: '1.8', color: '#475569', marginTop: '16px', fontSize: '1.1em' }}>
+            {t('about.tech_desc')}
+          </div>
+          <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Icon name='github' size='large' />
+            <span style={{ fontWeight: 600 }}>{t('about.repository')}</span>
+            <a href='https://github.com/Joe-REAL-0/unique-api' target='_blank' rel='noopener noreferrer' style={{ color: '#6366f1' }}>
+              Joe-REAL-0/unique-api
+            </a>
+          </div>
+        </Card.Content>
+      </Card>
+    </div>
   );
 };
 
