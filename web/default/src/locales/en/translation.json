@@ -414,6 +414,10 @@
     }
   },
   "dashboard": {
+    "title": "Usage overview",
+    "empty": "No data",
+    "login": "Log in to view usage",
+    "refresh": "Refresh usage",
     "charts": {
       "requests": {
         "title": "Requests",
@@ -429,7 +433,7 @@
       }
     },
     "statistics": {
-      "title": "Model Token Usage (7 Days)",
+      "title": "Model token usage",
       "tooltip": {
         "date": "Date",
         "value": "Value"

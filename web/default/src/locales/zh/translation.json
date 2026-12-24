@@ -414,6 +414,10 @@
     }
   },
   "dashboard": {
+    "title": "用量概览",
+    "empty": "暂无数据",
+    "login": "登录后查看用量",
+    "refresh": "刷新用量",
     "charts": {
       "requests": {
         "title": "请求次数",
@@ -429,7 +433,7 @@
       }
     },
     "statistics": {
-      "title": "近 7 日模型 Token 消耗",
+      "title": "模型 Token 消耗",
       "tooltip": {
         "date": "日期",
         "value": "数值"
