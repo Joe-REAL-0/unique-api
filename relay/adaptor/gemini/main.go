@@ -12,6 +12,7 @@ import (
 
 	"github.com/songquanpeng/one-api/common"
 	"github.com/songquanpeng/one-api/common/config"
+	"github.com/songquanpeng/one-api/common/ctxkey"
 	"github.com/songquanpeng/one-api/common/helper"
 	"github.com/songquanpeng/one-api/common/image"
 	"github.com/songquanpeng/one-api/common/logger"
@@ -308,6 +309,7 @@ func embeddingResponseGemini2OpenAI(response *EmbeddingResponse) *openai.Embeddi
 
 func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusCode, string) {
 	responseText := ""
+	_, virtual := c.Get(ctxkey.VirtualModel)
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Split(bufio.ScanLines)
 
@@ -329,6 +331,10 @@ func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusC
 			continue
 		}
 
+		if virtual && len(geminiResponse.Candidates) == 0 {
+			_ = resp.Body.Close()
+			return openai.ErrorWrapper(fmt.Errorf("no Gemini candidates"), "upstream_error", http.StatusBadGateway), ""
+		}
 		response := streamResponseGeminiChat2OpenAI(&geminiResponse)
 		if response == nil {
 			continue
@@ -342,6 +348,10 @@ func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusC
 		}
 	}
 
+	if virtual && (!c.Writer.Written() || scanner.Err() != nil) {
+		_ = resp.Body.Close()
+		return openai.ErrorWrapper(fmt.Errorf("empty or interrupted Gemini stream"), "upstream_error", http.StatusBadGateway), ""
+	}
 	if err := scanner.Err(); err != nil {
 		logger.SysError("error reading stream: " + err.Error())
 	}

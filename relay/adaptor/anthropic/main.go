@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/songquanpeng/one-api/common"
+	"github.com/songquanpeng/one-api/common/ctxkey"
 	"github.com/songquanpeng/one-api/common/helper"
 	"github.com/songquanpeng/one-api/common/image"
 	"github.com/songquanpeng/one-api/common/logger"
@@ -248,6 +249,7 @@ func ResponseClaude2OpenAI(claudeResponse *Response) *openai.TextResponse {
 
 func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusCode, *model.Usage) {
 	createdTime := helper.GetTimestamp()
+	_, virtual := c.Get(ctxkey.VirtualModel)
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Split(func(data []byte, atEOF bool) (advance int, token []byte, err error) {
 		if atEOF && len(data) == 0 {
@@ -284,6 +286,10 @@ func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusC
 			continue
 		}
 
+		if virtual && claudeResponse.Type == "error" {
+			_ = resp.Body.Close()
+			return openai.ErrorWrapper(fmt.Errorf("Anthropic stream error"), "upstream_error", http.StatusBadGateway), nil
+		}
 		response, meta := StreamResponseClaude2OpenAI(&claudeResponse)
 		if meta != nil {
 			usage.PromptTokens += meta.Usage.InputTokens
@@ -322,6 +328,10 @@ func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusC
 		}
 	}
 
+	if virtual && (!c.Writer.Written() || scanner.Err() != nil) {
+		_ = resp.Body.Close()
+		return openai.ErrorWrapper(fmt.Errorf("empty or interrupted Anthropic stream"), "upstream_error", http.StatusBadGateway), nil
+	}
 	if err := scanner.Err(); err != nil {
 		logger.SysError("error reading stream: " + err.Error())
 	}
@@ -359,6 +369,9 @@ func Handler(c *gin.Context, resp *http.Response, promptTokens int, modelName st
 			},
 			StatusCode: resp.StatusCode,
 		}, nil
+	}
+	if _, virtual := c.Get(ctxkey.VirtualModel); virtual && len(claudeResponse.Content) == 0 {
+		return openai.ErrorWrapper(fmt.Errorf("empty Anthropic response"), "empty_response", http.StatusBadGateway), nil
 	}
 	fullTextResponse := ResponseClaude2OpenAI(&claudeResponse)
 	fullTextResponse.Model = modelName

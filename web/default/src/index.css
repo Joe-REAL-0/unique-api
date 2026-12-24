@@ -441,6 +441,20 @@ code {
   }
 }
 
+.virtual-candidate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.ui.form .virtual-candidate > .field {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+}
+
 @media screen and (max-width: 768px) {
   .ui.container {
     width: 100% !important;

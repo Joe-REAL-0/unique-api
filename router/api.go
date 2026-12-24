@@ -25,6 +25,10 @@ func SetApiRouter(router *gin.Engine) {
 			optionRoute.GET("/", controller.GetOptions)
 			optionRoute.PUT("/", controller.UpdateOption)
 		}
+		virtualModelRoute := apiRouter.Group("/virtual-model")
+		virtualModelRoute.Use(middleware.AdminAuth())
+		virtualModelRoute.GET("/", controller.GetVirtualModels)
+		virtualModelRoute.PUT("/", controller.SaveVirtualModels)
 		channelRoute := apiRouter.Group("/channel")
 		channelRoute.Use(middleware.AdminAuth())
 		{

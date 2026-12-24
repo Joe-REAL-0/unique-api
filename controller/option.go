@@ -45,6 +45,9 @@ func UpdateOption(c *gin.Context) {
 		return
 	}
 	switch option.Key {
+	case model.VirtualModelsOptionKey:
+		c.JSON(http.StatusOK, gin.H{"success": false, "message": "请通过虚拟模型管理接口修改配置"})
+		return
 	case "Theme":
 		if !config.ValidThemes[option.Value] {
 			c.JSON(http.StatusOK, gin.H{

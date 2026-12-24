@@ -23,10 +23,19 @@ func Distribute() func(c *gin.Context) {
 		userId := c.GetInt(ctxkey.Id)
 		userGroup, _ := model.CacheGetUserGroup(userId)
 		c.Set(ctxkey.Group, userGroup)
-		var requestModel string
+		requestModel := c.GetString(ctxkey.RequestModel)
+		if route := model.GetVirtualModelRoute(requestModel); route != nil {
+			if _, restricted := c.Get(ctxkey.SpecificChannelId); restricted {
+				abortWithMessage(c, http.StatusBadRequest, "虚拟模型不支持指定渠道")
+				return
+			}
+			c.Set(ctxkey.VirtualModel, route)
+			c.Next()
+			return
+		}
 		var channel *model.Channel
-		channelId, ok := c.Get(ctxkey.SpecificChannelId)
-		if ok {
+
+		if channelId, ok := c.Get(ctxkey.SpecificChannelId); ok {
 			id, err := strconv.Atoi(channelId.(string))
 			if err != nil {
 				abortWithMessage(c, http.StatusBadRequest, "无效的渠道 Id")
@@ -42,7 +51,6 @@ func Distribute() func(c *gin.Context) {
 				return
 			}
 		} else {
-			requestModel = c.GetString(ctxkey.RequestModel)
 			var err error
 			channel, err = model.CacheGetRandomSatisfiedChannel(userGroup, requestModel, false)
 			if err != nil {
@@ -65,9 +73,11 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	c.Set(ctxkey.Channel, channel.Type)
 	c.Set(ctxkey.ChannelId, channel.Id)
 	c.Set(ctxkey.ChannelName, channel.Name)
-	if channel.SystemPrompt != nil && *channel.SystemPrompt != "" {
-		c.Set(ctxkey.SystemPrompt, *channel.SystemPrompt)
+	prompt := ""
+	if channel.SystemPrompt != nil {
+		prompt = *channel.SystemPrompt
 	}
+	c.Set(ctxkey.SystemPrompt, prompt)
 	c.Set(ctxkey.ModelMapping, channel.GetModelMapping())
 	c.Set(ctxkey.OriginalModel, modelName) // for retry
 	c.Request.Header.Set("Authorization", fmt.Sprintf("Bearer %s", channel.Key))

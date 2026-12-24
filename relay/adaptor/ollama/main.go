@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/songquanpeng/one-api/common"
+	"github.com/songquanpeng/one-api/common/ctxkey"
 	"github.com/songquanpeng/one-api/common/image"
 	"github.com/songquanpeng/one-api/common/logger"
 	"github.com/songquanpeng/one-api/relay/adaptor/openai"
@@ -103,6 +104,7 @@ func streamResponseOllama2OpenAI(ollamaResponse *ChatResponse) *openai.ChatCompl
 
 func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusCode, *model.Usage) {
 	var usage model.Usage
+	_, virtual := c.Get(ctxkey.VirtualModel)
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Split(func(data []byte, atEOF bool) (advance int, token []byte, err error) {
 		if atEOF && len(data) == 0 {
@@ -132,6 +134,10 @@ func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusC
 			continue
 		}
 
+		if virtual && ollamaResponse.Error != "" {
+			_ = resp.Body.Close()
+			return openai.ErrorWrapper(fmt.Errorf("Ollama stream error"), "upstream_error", http.StatusBadGateway), nil
+		}
 		if ollamaResponse.EvalCount != 0 {
 			usage.PromptTokens = ollamaResponse.PromptEvalCount
 			usage.CompletionTokens = ollamaResponse.EvalCount
@@ -145,6 +151,10 @@ func StreamHandler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusC
 		}
 	}
 
+	if virtual && (!c.Writer.Written() || scanner.Err() != nil) {
+		_ = resp.Body.Close()
+		return openai.ErrorWrapper(fmt.Errorf("empty or interrupted Ollama stream"), "upstream_error", http.StatusBadGateway), nil
+	}
 	if err := scanner.Err(); err != nil {
 		logger.SysError("error reading stream: " + err.Error())
 	}
@@ -252,6 +262,9 @@ func Handler(c *gin.Context, resp *http.Response) (*model.ErrorWithStatusCode, *
 			},
 			StatusCode: resp.StatusCode,
 		}, nil
+	}
+	if _, virtual := c.Get(ctxkey.VirtualModel); virtual && ollamaResponse.Message.Role == "" && ollamaResponse.Message.Content == "" {
+		return openai.ErrorWrapper(fmt.Errorf("empty Ollama response"), "empty_response", http.StatusBadGateway), nil
 	}
 	fullTextResponse := responseOllama2OpenAI(&ollamaResponse)
 	jsonResponse, err := json.Marshal(fullTextResponse)

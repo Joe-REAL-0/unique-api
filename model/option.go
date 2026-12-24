@@ -119,6 +119,11 @@ func UpdateOption(key string, value string) error {
 func updateOptionMap(key string, value string) (err error) {
 	config.OptionMapRWMutex.Lock()
 	defer config.OptionMapRWMutex.Unlock()
+	if key == VirtualModelsOptionKey && config.OptionMap[key] != value {
+		if err := loadVirtualModels(value); err != nil {
+			return err
+		}
+	}
 	config.OptionMap[key] = value
 	if strings.HasSuffix(key, "Enabled") {
 		boolValue := value == "true"
