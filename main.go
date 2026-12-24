@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"crypto/rand"
 	"embed"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"strconv"
@@ -28,12 +30,57 @@ import (
 //go:embed web/build/*
 var buildFS embed.FS
 
+const tokenFile = ".api-token"
+
+func loadOrCreateToken() (string, error) {
+	// Never truncate a token created by another instance.
+	f, err := os.OpenFile(tokenFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if os.IsExist(err) {
+		data, err := os.ReadFile(tokenFile)
+		if err != nil {
+			return "", err
+		}
+		token := strings.TrimSpace(string(data))
+		key, ok := strings.CutPrefix(token, "sk-")
+		if !ok || len(key) != 64 {
+			return "", fmt.Errorf("invalid %s: restore it or remove it to generate a new token", tokenFile)
+		}
+		if _, err := hex.DecodeString(key); err != nil {
+			return "", fmt.Errorf("invalid hex in %s", tokenFile)
+		}
+		return token, nil
+	}
+	if err != nil {
+		return "", err
+	}
+
+	var key [32]byte
+	_, err = rand.Read(key[:])
+	token := "sk-" + hex.EncodeToString(key[:])
+	if err == nil {
+		_, err = f.WriteString(token + "\n")
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(tokenFile)
+		return "", err
+	}
+	return token, nil
+}
+
 func main() {
 	common.Init()
 	logger.SetupLogger()
 	logger.SysLogf("One API %s started", common.Version)
 	if config.GetAPIToken() == "" {
-		logger.FatalLog("API_TOKEN is required in single-token mode")
+		token, err := loadOrCreateToken()
+		if err != nil {
+			logger.FatalLogf("cannot initialize API token: %v", err)
+		}
+		config.SetAPIToken(token)
+		logger.SysLogf("Using the API token stored in %s (working directory)", tokenFile)
 	}
 
 	if os.Getenv("GIN_MODE") != gin.DebugMode {

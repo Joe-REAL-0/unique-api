@@ -26,7 +26,7 @@ var DisplayTokenStatEnabled = true
 
 var SessionSecret = uuid.New().String()
 
-var apiToken = env.String("API_TOKEN", "")
+var apiToken = strings.TrimSpace(os.Getenv("API_TOKEN"))
 var apiTokenRWMutex sync.RWMutex
 
 func GetAPIToken() string {

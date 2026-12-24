@@ -10,6 +10,7 @@ data
 /web/node_modules
 cmd.md
 .env
+.api-token
 /one-api
 temp
 .DS_Store
