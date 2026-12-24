@@ -1,5 +1,7 @@
 {
   "header": {
+    "language": "语言",
+    "menu": "导航菜单",
     "home": "首页",
     "channel": "渠道",
     "token": "令牌",
@@ -797,10 +799,14 @@
   },
   "auth": {
     "login": {
-      "title": "用户登录",
+      "title": "管理员认证",
+      "hint": "请输入 API Token 以访问管理功能。",
+      "required": "请输入 Token",
+      "invalid": "Token 无效",
+      "failed": "验证失败，请检查网络连接",
       "username": "用户名 / 邮箱地址",
       "password": "密码",
-      "button": "登录",
+      "button": "验证并登录",
       "forgot_password": "忘记密码？",
       "reset_password": "点击重置",
       "no_account": "没有账户？",

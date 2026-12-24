@@ -1,5 +1,7 @@
 {
   "header": {
+    "language": "Language",
+    "menu": "Navigation menu",
     "home": "Home",
     "channel": "Channel",
     "token": "Token",
@@ -775,7 +777,11 @@
   },
   "auth": {
     "login": {
-      "title": "User Login",
+      "title": "Admin login",
+      "hint": "Enter your API token to access admin tools.",
+      "required": "Enter your API token",
+      "invalid": "Invalid token",
+      "failed": "Verification failed. Check your connection.",
       "username": "Username / Email",
       "password": "Password",
       "button": "Login",

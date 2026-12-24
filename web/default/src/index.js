@@ -1,15 +1,15 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import 'react-toastify/dist/ReactToastify.css';
+import 'semantic-ui-css/semantic.min.css';
+import './index.css';
 import { StatusProvider } from './context/Status';
 import { AuthProvider } from './context/Auth';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import App from './App';
 import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import 'semantic-ui-css/semantic.min.css';
-import './index.css';
 import './i18n';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

@@ -35,6 +35,7 @@ const About = () => {
     if (about.startsWith('https://')) {
       return (
         <iframe
+          title={t('header.about')}
           src={about}
           style={{ width: '100%', height: '100vh', border: 'none' }}
         />
@@ -94,13 +95,13 @@ const About = () => {
       <Card fluid className='tech-section'>
         <Card.Content>
           <Header as='h3'>{t('about.tech_title')}</Header>
-          <div style={{ lineHeight: '1.8', color: '#475569', marginTop: '16px', fontSize: '1.1em' }}>
+          <div className='feature-desc'>
             {t('about.tech_desc')}
           </div>
-          <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className='repository'>
             <Icon name='github' size='large' />
             <span style={{ fontWeight: 600 }}>{t('about.repository')}</span>
-            <a href='https://github.com/Joe-REAL-0/unique-api' target='_blank' rel='noopener noreferrer' style={{ color: '#6366f1' }}>
+            <a href='https://github.com/Joe-REAL-0/unique-api' target='_blank' rel='noopener noreferrer'>
               Joe-REAL-0/unique-api
             </a>
           </div>
