@@ -28,6 +28,36 @@ One API 使用 JSON 格式进行请求和响应。
 
 如果现有的 API 没有办法满足你的需求，欢迎提交 issue 讨论。
 
+### 虚拟模型
+
+使用管理员令牌 `Authorization: Bearer <API_TOKEN>`。
+
+- `GET /api/virtual-model/` 返回 `data.routes` 和 `data.channels`。渠道信息包含 `id`、`name`、`status` 和逗号分隔的 `models`，不包含密钥。
+- `PUT /api/virtual-model/` 整体替换配置。虚拟模型名不可重复；每个候选由渠道 ID 和该渠道已注册的模型名组成，同一虚拟模型下不能重复。数组顺序就是转发顺序。请检查响应中的 `success`；传入 `{"routes":[]}` 可清空配置。
+
+```json
+{
+  "routes": [
+    {
+      "name": "open-code",
+      "candidates": [
+        {"channel_id": 1, "model": "gpt-4o"},
+        {"channel_id": 2, "model": "deepseek-chat"}
+      ]
+    }
+  ]
+}
+```
+
+调用示例：
+
+```sh
+curl http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"open-code","messages":[{"role":"user","content":"Hello"}]}'
+```
+
 ### 获取当前登录用户信息
 **GET** `/api/user/self`
 

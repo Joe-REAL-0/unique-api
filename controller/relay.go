@@ -43,6 +43,10 @@ func relayHelper(c *gin.Context, relayMode int) *model.ErrorWithStatusCode {
 }
 
 func Relay(c *gin.Context) {
+	if route, ok := c.Get(ctxkey.VirtualModel); ok {
+		relayVirtualModel(c, route.(*dbmodel.VirtualModelRoute))
+		return
+	}
 	ctx := c.Request.Context()
 	relayMode := relaymode.GetByPath(c.Request.URL.Path)
 	if config.DebugEnabled {

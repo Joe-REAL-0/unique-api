@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/songquanpeng/one-api/common"
 	"github.com/songquanpeng/one-api/common/conv"
+	"github.com/songquanpeng/one-api/common/ctxkey"
 	"github.com/songquanpeng/one-api/common/logger"
 	"github.com/songquanpeng/one-api/relay/model"
 	"github.com/songquanpeng/one-api/relay/relaymode"
@@ -26,6 +28,11 @@ const (
 
 func StreamHandler(c *gin.Context, resp *http.Response, relayMode int) (*model.ErrorWithStatusCode, string, *model.Usage) {
 	responseText := ""
+	_, virtual := c.Get(ctxkey.VirtualModel)
+	streamFailure := func(err error) (*model.ErrorWithStatusCode, string, *model.Usage) {
+		_ = resp.Body.Close()
+		return ErrorWrapper(err, "invalid_upstream_stream", http.StatusBadGateway), "", nil
+	}
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Split(bufio.ScanLines)
 	var usage *model.Usage
@@ -35,6 +42,9 @@ func StreamHandler(c *gin.Context, resp *http.Response, relayMode int) (*model.E
 	doneRendered := false
 	for scanner.Scan() {
 		data := scanner.Text()
+		if virtual && strings.HasPrefix(data, "data:") {
+			data = dataPrefix + strings.TrimSpace(data[len("data:"):])
+		}
 		if len(data) < dataPrefixLength { // ignore blank line or wrong format
 			continue
 		}
@@ -42,18 +52,30 @@ func StreamHandler(c *gin.Context, resp *http.Response, relayMode int) (*model.E
 			continue
 		}
 		if strings.HasPrefix(data[dataPrefixLength:], done) {
+			if virtual && !c.Writer.Written() {
+				return streamFailure(errors.New("empty upstream stream"))
+			}
 			render.StringData(c, data)
 			doneRendered = true
 			continue
 		}
 		switch relayMode {
 		case relaymode.ChatCompletions:
-			var streamResponse ChatCompletionsStreamResponse
+			var streamResponse struct {
+				ChatCompletionsStreamResponse
+				Error *model.Error `json:"error"`
+			}
 			err := json.Unmarshal([]byte(data[dataPrefixLength:]), &streamResponse)
 			if err != nil {
+				if virtual {
+					return streamFailure(err)
+				}
 				logger.SysError("error unmarshalling stream response: " + err.Error())
 				render.StringData(c, data) // if error happened, pass the data to client
 				continue                   // just ignore the error
+			}
+			if virtual && streamResponse.Error != nil {
+				return streamFailure(errors.New("upstream stream error"))
 			}
 			if len(streamResponse.Choices) == 0 && streamResponse.Usage == nil {
 				// but for empty choice and no usage, we should not pass it to client, this is for azure
@@ -81,9 +103,15 @@ func StreamHandler(c *gin.Context, resp *http.Response, relayMode int) (*model.E
 	}
 
 	if err := scanner.Err(); err != nil {
+		if virtual {
+			return streamFailure(err)
+		}
 		logger.SysError("error reading stream: " + err.Error())
 	}
 
+	if virtual && !c.Writer.Written() {
+		return streamFailure(errors.New("empty upstream stream"))
+	}
 	if !doneRendered {
 		render.Done(c)
 	}
@@ -110,11 +138,15 @@ func Handler(c *gin.Context, resp *http.Response, promptTokens int, modelName st
 	if err != nil {
 		return ErrorWrapper(err, "unmarshal_response_body_failed", http.StatusInternalServerError), nil
 	}
-	if textResponse.Error.Type != "" {
+	_, virtual := c.Get(ctxkey.VirtualModel)
+	if textResponse.Error.Type != "" || (virtual && textResponse.Error.Message != "") {
 		return &model.ErrorWithStatusCode{
 			Error:      textResponse.Error,
 			StatusCode: resp.StatusCode,
 		}, nil
+	}
+	if virtual && relaymode.GetByPath(c.Request.URL.Path) == relaymode.ChatCompletions && len(textResponse.Choices) == 0 {
+		return ErrorWrapper(errors.New("empty upstream chat response"), "empty_response", http.StatusBadGateway), nil
 	}
 	// Reset response body
 	resp.Body = io.NopCloser(bytes.NewBuffer(responseBody))

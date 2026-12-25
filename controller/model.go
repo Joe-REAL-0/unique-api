@@ -129,7 +129,23 @@ func ListAllModels(c *gin.Context) {
 	})
 }
 
+func virtualOpenAIModel(name string) OpenAIModels {
+	return OpenAIModels{Id: name, Object: "model", Created: 1626777600, OwnedBy: "unique-api", Root: name}
+}
+
 func ListModels(c *gin.Context) {
+	config := model.GetVirtualModels()
+	if len(config.Routes) > 0 {
+		allowed := c.GetString(ctxkey.AvailableModels)
+		result := make([]OpenAIModels, 0, len(config.Routes))
+		for _, route := range config.Routes {
+			if allowed == "" || strings.Contains(","+allowed+",", ","+route.Name+",") {
+				result = append(result, virtualOpenAIModel(route.Name))
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{"object": "list", "data": result})
+		return
+	}
 	ctx := c.Request.Context()
 	var availableModels []string
 	if c.GetString(ctxkey.AvailableModels) != "" {
@@ -170,6 +186,10 @@ func ListModels(c *gin.Context) {
 
 func RetrieveModel(c *gin.Context) {
 	modelId := c.Param("model")
+	if route := model.GetVirtualModelRoute(modelId); route != nil {
+		c.JSON(http.StatusOK, virtualOpenAIModel(route.Name))
+		return
+	}
 	if model, ok := modelsMap[modelId]; ok {
 		c.JSON(200, model)
 	} else {

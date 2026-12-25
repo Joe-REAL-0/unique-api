@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card } from 'semantic-ui-react';
 import ChannelsTable from '../../components/ChannelsTable';
+import VirtualModels from './VirtualModels';
 import { useTranslation } from 'react-i18next';
 
 const Channel = () => {
@@ -10,7 +11,10 @@ const Channel = () => {
     <div className='dashboard-container'>
       <Card fluid className='chart-card'>
         <Card.Content>
-          <Card.Header className='header'>{t('channel.title')}</Card.Header>
+          <Card.Header className='header channel-page-header'>
+            <span>{t('channel.title')}</span>
+            <VirtualModels />
+          </Card.Header>
           <ChannelsTable />
         </Card.Content>
       </Card>

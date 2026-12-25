@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 
 	"github.com/pkoukk/tiktoken-go"
 
@@ -15,7 +16,8 @@ import (
 	"github.com/songquanpeng/one-api/relay/model"
 )
 
-// tokenEncoderMap won't grow after initialization
+// Parallel relays can initialize the same model immediately after a shared probe.
+var tokenEncoderMu sync.RWMutex
 var tokenEncoderMap = map[string]*tiktoken.Tiktoken{}
 var defaultTokenEncoder *tiktoken.Tiktoken
 
@@ -50,20 +52,27 @@ func InitTokenEncoders() {
 }
 
 func getTokenEncoder(model string) *tiktoken.Tiktoken {
+	tokenEncoderMu.RLock()
 	tokenEncoder, ok := tokenEncoderMap[model]
-	if ok && tokenEncoder != nil {
+	tokenEncoderMu.RUnlock()
+	if !ok {
+		return defaultTokenEncoder
+	}
+	if tokenEncoder != nil {
 		return tokenEncoder
 	}
-	if ok {
-		tokenEncoder, err := tiktoken.EncodingForModel(model)
-		if err != nil {
-			logger.SysError(fmt.Sprintf("failed to get token encoder for model %s: %s, using encoder for gpt-3.5-turbo", model, err.Error()))
-			tokenEncoder = defaultTokenEncoder
-		}
-		tokenEncoderMap[model] = tokenEncoder
-		return tokenEncoder
+	tokenEncoderMu.Lock()
+	defer tokenEncoderMu.Unlock()
+	if cached := tokenEncoderMap[model]; cached != nil {
+		return cached
 	}
-	return defaultTokenEncoder
+	tokenEncoder, err := tiktoken.EncodingForModel(model)
+	if err != nil {
+		logger.SysError(fmt.Sprintf("failed to get token encoder for model %s: %s, using encoder for gpt-3.5-turbo", model, err.Error()))
+		tokenEncoder = defaultTokenEncoder
+	}
+	tokenEncoderMap[model] = tokenEncoder
+	return tokenEncoder
 }
 
 func getTokenNum(tokenEncoder *tiktoken.Tiktoken, text string) int {

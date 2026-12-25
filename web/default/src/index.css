@@ -263,3 +263,28 @@ button { cursor: pointer; }
   .about-features { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ui.card.login-panel > .content { padding: 22px; }
 }
+
+/* Virtual model routing editor */
+.channel-page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.channel-page-header .ui.button { margin: 0; }
+.ui.modal.virtual-models-modal > .scrolling.content { overscroll-behavior: contain; }
+.virtual-models-modal .ui.form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.virtual-candidate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-bottom: 16px; }
+.ui.form .virtual-candidate > .field { min-width: 0; margin: 0; }
+.virtual-models-modal .ui.selection.dropdown { min-width: 0; }
+.virtual-models-modal .ui.selection.dropdown > .text { max-width: 100%; overflow-wrap: anywhere; padding-right: 18px; }
+.virtual-models-modal .ui.dropdown .menu > .item { overflow-wrap: anywhere; white-space: normal; }
+.virtual-candidate-actions, .virtual-route-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.virtual-candidate-actions .ui.button, .virtual-route-actions .ui.button { margin: 0; }
+.virtual-route-actions { justify-content: space-between; }
+@media (max-width: 960px) {
+  .virtual-candidate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .virtual-candidate-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .channel-page-header .ui.button { width: 100%; }
+  .virtual-candidate { grid-template-columns: minmax(0, 1fr); border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  .virtual-candidate-actions .ui.button, .virtual-route-actions .ui.button { flex: 1; }
+  .virtual-models-modal.ui.modal > .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .virtual-models-modal.ui.modal > .actions > .button { flex: 1; margin: 0; }
+}
