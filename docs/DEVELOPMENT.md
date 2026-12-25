@@ -37,7 +37,7 @@
 id, user_id, key, name, limit, used, expires_at, created_at
 ```
 
-单用户模式后：环境变量配置
+单用户模式：默认在启动工作目录生成并复用 `.api-token`，也可显式指定：
 
 ```env
 # .env
@@ -148,8 +148,8 @@ API_TOKEN=sk-xxxxxxxxxxxxxxxx
 ```env
 # .env 示例
 
-# 必需
-API_TOKEN=sk-your-secret-token-here
+# 可选，留空则使用自动生成的 .api-token
+API_TOKEN=
 
 # 可选（复用API_TOKEN）
 # ADMIN_PASSWORD可以不设置，默认用API_TOKEN
@@ -197,7 +197,7 @@ PORT=3000
 | 用户登录后存入 localStorage | ✅ 推荐：用户手动输入 Token，前端持久化存储 |
 
 **认证流程**：
-1. 环境变量 `API_TOKEN=sk-xxx` 仅配置在后端
+1. 后端优先使用显式配置的 `API_TOKEN`，否则读取或生成 `.api-token`
 2. 前端启动时不携带任何 Token（删除 `.env` 中的 `REACT_APP_API_TOKEN`）
 3. 用户访问首页（Dashboard）无需登录，可查看用量概览
 4. 用户点击管理功能（渠道、日志、设置）时，检查 localStorage 中是否有 token
@@ -216,7 +216,7 @@ PORT=3000
 
 ```
 ✅ 新增接口：
-└── POST /api/auth/verify       # Token 验证（与 API_TOKEN 环境变量比对）
+└── POST /api/auth/verify       # 与后端当前生效的令牌比对
 ```
 
 ### 页面与路由规划
@@ -339,7 +339,6 @@ docker build -t unique-api:latest .
 docker run -d \
   --name unique-api \
   -p 3000:3000 \
-  -v $(pwd)/data:/app/data \
-  -e API_TOKEN=sk-your-token-here \
+  -v "$(pwd)/data:/data" \
   unique-api:latest
 ```

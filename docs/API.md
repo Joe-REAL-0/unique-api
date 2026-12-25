@@ -6,9 +6,7 @@
 又或者你想自定义渠道管理策略，也可以通过 API 来实现渠道的禁用与启用。
 
 ## 鉴权
-One API 支持两种鉴权方式：Cookie 和 Token，对于 Token，参照下图获取：
-
-![image](https://github.com/songquanpeng/songquanpeng.github.io/assets/39998050/c15281a7-83ed-47cb-a1f6-913cb6bf4a7c)
+未配置 `API_TOKEN` 时，首次启动自动生成的令牌保存在工作目录的 `.api-token`（Docker 中为 `/data/.api-token`）。如果已配置 `API_TOKEN`，请使用配置的值。
 
 之后，将 Token 作为请求头的 Authorization 字段的值即可，例如下面使用 Token 调用测试渠道的 API：
 ![image](https://github.com/songquanpeng/songquanpeng.github.io/assets/39998050/1273b7ae-cb60-4c0d-93a6-b1cbc039c4f8)

@@ -1,109 +1,192 @@
-.dashboard-container {
-    padding: 20px 24px 40px;
-    background-color: #ffffff;
-    margin-top: -15px; /* 减小与导航栏的间距 */
-    max-width: 1600px;        /* 设置最大宽度 */
-    margin-left: auto;        /* 水平居中 */
-    margin-right: auto;
+.overview {
+  --gap: 16px;
+  --cyan: #5adddd;
+  --violet: #b49afa;
 }
 
-.stat-card {
-    background: linear-gradient(135deg, #2185d0 0%, #1678c2 100%) !important;
-    color: white !important;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1) !important;
-    transition: transform 0.2s ease !important;
-    margin-bottom: 1rem !important;
+.overview-heading, .metric-name, .metric-readout, .date-range, .instrument h2 {
+  display: flex;
+  align-items: center;
 }
 
-.stat-card:hover {
-    transform: translateY(-5px);
+.overview-heading {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
 }
 
-.stat-card .statistic {
-    color: white !important;
+.overview-heading h1, .about-hero h1 {
+  margin: 0;
+  font-size: clamp(23px, 2.2vw, 30px);
+  letter-spacing: -0.025em;
 }
 
-.charts-grid {
-    margin-bottom: 1rem !important;
+.overview-heading h1::before, .about-hero h1::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 0.78em;
+  margin-right: 14px;
+  transform: skew(-18deg);
+  background: linear-gradient(90deg, var(--primary) 45%, transparent 45% 65%, var(--primary) 65%);
 }
 
-.charts-grid .column {
-    padding: 0.5rem !important;
+.date-range {
+  gap: 9px;
+  font: 12px var(--mono);
+  color: var(--muted);
 }
 
-.chart-card {
-    height: 100%;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04) !important;
-    border: none !important;
-    border-radius: 16px !important;
-    padding: 8px!important;
+.date-range span { color: var(--primary); }
+
+.metrics, .instruments {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.chart-container {
-    margin-top: 2px;
-    padding: 16px;
-    background-color: white;
-    border-radius: 12px;
+.metrics { margin-bottom: var(--gap); }
+.instruments { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); }
+.instruments.compact { grid-template-columns: minmax(0, 1fr); }
+
+.metric, .instrument {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  min-width: 0;
+  position: relative;
 }
 
-.ui.card > .content > .header {
-    color: #2B3674;
-    font-size: 1.2em;
-    margin-bottom: 15px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-weight: 600;
-    gap: 12px; /* 增加标题和数值之间的间距 */
+.metric {
+  padding: 20px 22px;
+  background: linear-gradient(135deg, #1b2023, var(--panel) 65%);
 }
 
-.stat-value {
-    color: #4318FF;
-    font-weight: bold;
-    font-size: 1.1em;
-    background: rgba(67, 24, 255, 0.1);
-    padding: 4px 12px;
-    border-radius: 8px;
-    white-space: nowrap; /* 防止数值换行 */
-    margin-left: 16px;
+.metric::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 40px;
+  height: 2px;
+  background: var(--series);
 }
 
-/* 优化图表响应式布局 */
-@media (max-width: 768px) {
-    .dashboard-container {
-        padding: 10px 16px;   /* 移动端也相应减小内边距 */
-        max-width: 100%;      /* 移动端占满全宽 */
-    }
-    
-    .chart-container {
-        padding: 12px;
-    }
-    
-    .charts-grid .column {
-        padding: 0.25rem !important;
-    }
+.metric-name {
+  gap: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
 }
 
-/* 设置页面的 Tab 样式 */
-.settings-tab {
-    margin-top: 1rem !important;
-    border-bottom: none !important;
+.metric-name i.icon { color: var(--series); }
+.metric-name span {
+  margin-left: auto;
+  font: 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
 }
 
-.settings-tab .item {
-    color: #000 !important;
-    font-weight: 500 !important;
-    padding: 0.8rem 1.2rem !important;
+.metric-readout { justify-content: space-between; margin-top: 16px; gap: 12px; }
+.metric-readout strong {
+  font: 600 clamp(25px, 2.6vw, 36px)/1.2 var(--mono);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
 }
 
-.settings-tab .active.item {
-    color: #000 !important;
-    font-weight: 600 !important;
-    border-color: #000 !important;
+.spark {
+  width: 39%;
+  min-width: 0;
+  height: 34px;
+  background: repeating-linear-gradient(115deg, transparent 0 4px, var(--line) 4px 5px) bottom / 100% 10px no-repeat;
+}
+.spark:not(:empty) { background: none; }
+
+.instrument h2 {
+  gap: 9px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  padding: 15px 20px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.ui.tab.segment {
-    border: none !important;
-    box-shadow: none !important;
-    padding: 1rem 0 !important;
-} 
+.instrument h2 i.icon { color: var(--muted); }
+.instrument h2::after {
+  content: '';
+  margin-left: auto;
+  width: 18px;
+  height: 9px;
+  transform: skew(-24deg);
+  background: repeating-linear-gradient(90deg, var(--border) 0 3px, transparent 3px 6px);
+}
+
+.plot { position: relative; margin: 20px 16px; height: 224px; }
+.plot.trend { height: 176px; }
+.plot .recharts-legend-wrapper { font-size: 12px; padding-top: 8px; max-height: 65px; overflow: auto; }
+.plot .recharts-cartesian-axis { font-family: var(--mono); }
+.plot .recharts-default-tooltip { color: var(--text); }
+
+.empty-plot, .empty-dial {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.empty-plot a {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  color: var(--text);
+}
+.empty-plot a:hover { border-color: var(--primary); }
+.empty-plot .icon { color: var(--primary); margin-right: 8px; }
+.empty-dial::before, .empty-dial::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  width: 174px;
+  height: 174px;
+  border: 1px dashed var(--border);
+}
+.empty-dial::after { width: 154px; height: 154px; border: 14px solid var(--line); }
+
+.system-info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: space-evenly;
+  gap: 16px 12px;
+  margin: 20px 22px;
+  min-height: 176px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.system-info dd { margin: 0; text-align: right; color: var(--text); font-family: var(--mono); overflow-wrap: anywhere; }
+.system-info i.icon { font-size: 10px; }
+
+@media (max-width: 900px) {
+  .instruments { grid-template-columns: minmax(0, 1fr); }
+  .metric { padding: 16px; }
+  .system-info { min-height: auto; }
+}
+
+@media (max-width: 680px) {
+  .overview { --gap: 12px; }
+  .overview-heading { margin-bottom: 16px; }
+  .date-range { font-size: 10px; gap: 4px; }
+  .metrics { grid-template-columns: 1fr; gap: 0; }
+  .metric { display: flex; align-items: center; gap: 12px; padding: 14px; }
+  .metric + .metric { border-top: 0; }
+  .metric::before { display: none; }
+  .metric-name { font-size: 13px; gap: 5px; }
+  .metric-name span { font-size: 10px; }
+  .metric-readout { margin: 0 0 0 auto; }
+  .metric-readout strong { font-size: 21px; }
+  .spark { display: none; }
+  .instrument h2 { font-size: 14px; padding: 13px 14px; }
+  .plot { height: 196px; margin: 16px 6px; }
+}

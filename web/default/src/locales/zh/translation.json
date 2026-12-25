@@ -1,5 +1,7 @@
 {
   "header": {
+    "language": "语言",
+    "menu": "导航菜单",
     "home": "首页",
     "channel": "渠道",
     "token": "令牌",
@@ -412,6 +414,10 @@
     }
   },
   "dashboard": {
+    "title": "用量概览",
+    "empty": "暂无数据",
+    "login": "登录后查看用量",
+    "refresh": "刷新用量",
     "charts": {
       "requests": {
         "title": "请求次数",
@@ -427,7 +433,7 @@
       }
     },
     "statistics": {
-      "title": "近 7 日模型 Token 消耗",
+      "title": "模型 Token 消耗",
       "tooltip": {
         "date": "日期",
         "value": "数值"
@@ -797,10 +803,14 @@
   },
   "auth": {
     "login": {
-      "title": "用户登录",
+      "title": "管理员认证",
+      "hint": "请输入 API Token 以访问管理功能。",
+      "required": "请输入 Token",
+      "invalid": "Token 无效",
+      "failed": "验证失败，请检查网络连接",
       "username": "用户名 / 邮箱地址",
       "password": "密码",
-      "button": "登录",
+      "button": "验证并登录",
       "forgot_password": "忘记密码？",
       "reset_password": "点击重置",
       "no_account": "没有账户？",

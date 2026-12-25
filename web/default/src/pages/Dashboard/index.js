@@ -1,278 +1,207 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Card, Grid } from 'semantic-ui-react';
+import { Icon } from 'semantic-ui-react';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
+  Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart,
+  Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { API } from '../../helpers';
+import { API, timestamp2string } from '../../helpers';
+import { AuthContext } from '../../context/Auth';
+import { StatusContext } from '../../context/Status';
+import './Dashboard.css';
 
-const chartColors = {
-  requests: '#6366f1',
-  quota: '#10b981',
-  tokens: '#f59e0b',
-  barColors: [
-    '#6366f1', '#10b981', '#f59e0b', '#3b82f6',
-    '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899',
-    '#14b8a6', '#f97316',
-  ],
-};
+const metrics = [
+  { key: 'requests', icon: 'exchange', color: 'var(--primary)' },
+  { key: 'quota', icon: 'credit card outline', color: 'var(--cyan)' },
+  { key: 'tokens', icon: 'cube', color: 'var(--violet)' },
+];
+const colors = [...metrics.map(({ color }) => color), '#ffb968', '#fc828a', '#71abff', '#87e8b7', '#ea93d6', '#e9d879', '#b9c5d3'];
+const axis = { axisLine: false, tickLine: false, tick: { fill: 'var(--muted)', fontSize: 11 } };
+const grid = { stroke: 'var(--line)', strokeDasharray: '3 5', vertical: false };
+const tooltip = { background: 'var(--panel)', border: '1px solid var(--border)', fontSize: 12 };
 
-const Dashboard = () => {
-  const { t, i18n } = useTranslation();
-  const [data, setData] = useState([]);
-  const [summaryData, setSummaryData] = useState({
-    todayRequests: 0,
-    todayQuota: 0,
-    todayTokens: 0,
-  });
+function usageByDay(rows) {
+  // Dashboard records and the server's seven-day window use UTC dates.
+  const now = new Date();
+  const days = new Map();
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(now);
+    d.setUTCDate(d.getUTCDate() - offset);
+    const date = d.toISOString().slice(0, 10);
+    days.set(date, { date, requests: 0, quota: 0, tokens: 0, models: new Map() });
+  }
+  const distribution = new Map();
+  for (const row of rows) {
+    const day = days.get(row.Day);
+    if (!day) continue;
+    const tokens = row.PromptTokens + row.CompletionTokens;
+    const quota = row.Quota / 1000000;
+    day.requests += row.RequestCount;
+    day.quota += quota;
+    day.tokens += tokens;
+    day.models.set(row.ModelName, tokens);
+    distribution.set(row.ModelName, (distribution.get(row.ModelName) || 0) + quota);
+  }
+  const models = Array.from(distribution, ([name, value], i) => ({ name, value, color: colors[i % colors.length] }));
+  return { days: [...days.values()], models };
+}
+
+function Stats({ days, available }) {
+  const { t } = useTranslation();
+  const today = days[days.length - 1];
+  return (
+    <section className='metrics' aria-label={t('dashboard.today')}>
+      {metrics.map(({ key, icon, color }) => (
+        <div className='metric' key={key} style={{ '--series': color }}>
+          <div className='metric-name'>
+            <Icon name={icon} />{t(`dashboard.charts.${key}.title`)}
+            <span>{t('dashboard.today')}</span>
+          </div>
+          <div className='metric-readout'>
+            <strong>{!available ? '—' : key === 'quota' ? today[key].toFixed(3) : today[key].toLocaleString()}</strong>
+            <div className='spark' aria-hidden='true'>
+              {available && (
+                <ResponsiveContainer width='100%' height='100%'>
+                  <LineChart data={days}>
+                    <Line type='linear' dataKey={key} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Panel({ title, icon, children }) {
+  return (
+    <section className='instrument'>
+      <h2><Icon name={icon} />{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function QuotaChart({ models }) {
+  const { t } = useTranslation();
+  const slices = models.filter(({ value }) => value > 0).sort((a, b) => b.value - a.value);
+  const total = slices.reduce((sum, item) => sum + item.value, 0);
+  if (!slices.length) {
+    return <div className='empty-dial'><span>{t('dashboard.empty')}</span></div>;
+  }
+  return (
+    <ResponsiveContainer width='100%' height='100%'>
+      <PieChart>
+        <Pie data={slices} dataKey='value' innerRadius='60%' outerRadius='92%' stroke='var(--panel)' paddingAngle={1} isAnimationActive={false}>
+          {slices.map(({ name, color }) => <Cell key={name} fill={color} />)}
+        </Pie>
+        <Tooltip contentStyle={tooltip} itemStyle={{ color: 'var(--text)' }} formatter={(v) => v.toFixed(3)} />
+        <Legend formatter={(name, { payload }) => `${name}  ${(payload.value / total * 100).toFixed(0)}%`} />
+      </PieChart>
+    </ResponsiveContainer>
+  );
+}
+
+function SystemInfo() {
+  const { t } = useTranslation();
+  const [{ status }] = useContext(StatusContext);
+  return (
+    <Panel title={t('home.system_status.title')} icon='server'>
+      <dl className='system-info'>
+        <dt>{t('home.system_status.info.name')}</dt><dd>{status?.system_name || '—'}</dd>
+        <dt>{t('home.system_status.info.version')}</dt><dd>{status?.version || '—'}</dd>
+        <dt>{t('home.system_status.info.start_time')}</dt><dd>{status?.start_time ? timestamp2string(status.start_time) : '—'}</dd>
+        <dt>{t('home.system_status.info.source')}</dt>
+        <dd><a href='https://github.com/Joe-REAL-0/unique-api' target='_blank' rel='noopener noreferrer'>Unique API <Icon name='external alternate' /></a></dd>
+      </dl>
+    </Panel>
+  );
+}
+
+const Dashboard = ({ expanded = false }) => {
+  const { t } = useTranslation();
+  const { isAuthenticated } = useContext(AuthContext);
+  const [rows, setRows] = useState(null);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
-
-  const fetchDashboardData = async () => {
-    try {
-      const response = await API.get('/api/user/dashboard');
-      if (response.data.success) {
-        const dashboardData = response.data.data || [];
-        setData(dashboardData);
-        calculateSummary(dashboardData);
-      }
-    } catch (error) {
-      console.error('Failed to fetch dashboard data:', error);
-      setData([]);
-      calculateSummary([]);
-    }
-  };
-
-  const calculateSummary = (dashboardData) => {
-    if (!Array.isArray(dashboardData) || dashboardData.length === 0) {
-      setSummaryData({ todayRequests: 0, todayQuota: 0, todayTokens: 0 });
+    if (!isAuthenticated) {
+      setRows(null);
       return;
     }
-    const today = new Date().toISOString().split('T')[0];
-    const todayData = dashboardData.filter((item) => item.Day === today);
-    setSummaryData({
-      todayRequests: todayData.reduce((sum, item) => sum + item.RequestCount, 0),
-      todayQuota: todayData.reduce((sum, item) => sum + item.Quota, 0) / 1000000,
-      todayTokens: todayData.reduce(
-        (sum, item) => sum + item.PromptTokens + item.CompletionTokens, 0
-      ),
+    let active = true;
+    API.get('/api/user/dashboard').then((response) => {
+      if (active && response?.data.success) setRows(response.data.data || []);
     });
-  };
+    return () => { active = false; };
+  }, [isAuthenticated]);
 
-  const processTimeSeriesData = () => {
-    const dailyData = {};
-    const dates = data.map((item) => item.Day);
-    const maxDate = new Date();
-    let minDate =
-      dates.length > 0
-        ? new Date(Math.min(...dates.map((d) => new Date(d))))
-        : new Date();
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-    if (minDate > sevenDaysAgo) minDate = sevenDaysAgo;
-
-    for (let d = new Date(minDate); d <= maxDate; d.setDate(d.getDate() + 1)) {
-      const dateStr = d.toISOString().split('T')[0];
-      dailyData[dateStr] = { date: dateStr, requests: 0, quota: 0, tokens: 0 };
-    }
-    data.forEach((item) => {
-      if (dailyData[item.Day]) {
-        dailyData[item.Day].requests += item.RequestCount;
-        dailyData[item.Day].quota += item.Quota / 1000000;
-        dailyData[item.Day].tokens += item.PromptTokens + item.CompletionTokens;
-      }
-    });
-    return Object.values(dailyData).sort((a, b) => a.date.localeCompare(b.date));
-  };
-
-  const processModelData = () => {
-    const timeData = {};
-    const dates = data.map((item) => item.Day);
-    const maxDate = new Date();
-    let minDate =
-      dates.length > 0
-        ? new Date(Math.min(...dates.map((d) => new Date(d))))
-        : new Date();
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-    if (minDate > sevenDaysAgo) minDate = sevenDaysAgo;
-
-    for (let d = new Date(minDate); d <= maxDate; d.setDate(d.getDate() + 1)) {
-      const dateStr = d.toISOString().split('T')[0];
-      timeData[dateStr] = { date: dateStr };
-      const models = [...new Set(data.map((item) => item.ModelName))];
-      models.forEach((model) => { timeData[dateStr][model] = 0; });
-    }
-    data.forEach((item) => {
-      if (timeData[item.Day]) {
-        timeData[item.Day][item.ModelName] =
-          item.PromptTokens + item.CompletionTokens;
-      }
-    });
-    return Object.values(timeData).sort((a, b) => a.date.localeCompare(b.date));
-  };
-
-  const getUniqueModels = () =>
-    [...new Set(data.map((item) => item.ModelName))];
-
-  const timeSeriesData = processTimeSeriesData();
-  const modelData = processModelData();
-  const models = getUniqueModels();
-
-  const formatDate = (dateStr) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString(
-      i18n.language === 'zh' ? 'zh-CN' : 'en-US',
-      { month: 'short', day: 'numeric' }
-    );
-  };
-
-  const xAxisConfig = {
-    dataKey: 'date',
-    axisLine: false,
-    tickLine: false,
-    tick: { fontSize: 11, fill: '#94a3b8' },
-    tickFormatter: formatDate,
-    interval: 'preserveStartEnd',
-    padding: { left: 20, right: 20 },
-  };
+  const { days, models } = usageByDay(isAuthenticated && rows ? rows : []);
+  const xAxis = { ...axis, dataKey: 'date', tickFormatter: (date) => date.slice(5).replace('-', '/'), tickMargin: 10 };
+  const yAxis = { ...axis, width: 42, tickFormatter: (n) => n >= 1000 ? `${+(n / 1000).toFixed(1)}k` : n };
 
   return (
-    <div className='dashboard-container'>
-      <Grid columns={3} stackable className='charts-grid'>
-        <Grid.Column>
-          <Card fluid className='chart-card'>
-            <Card.Content>
-              <Card.Header style={{ fontSize: '0.85em', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
-                {t('dashboard.charts.requests.title')}
-              </Card.Header>
-              <div style={{ fontSize: '1.8em', fontWeight: 700, color: '#1e293b', margin: '4px 0' }}>
-                {summaryData.todayRequests}
-              </div>
-              <div className='chart-container' style={{ padding: '8px 0' }}>
-                <ResponsiveContainer width='100%' height={80}>
-                  <LineChart data={timeSeriesData}>
-                    <Line
-                      type='monotone'
-                      dataKey='requests'
-                      stroke={chartColors.requests}
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </Card.Content>
-          </Card>
-        </Grid.Column>
-
-        <Grid.Column>
-          <Card fluid className='chart-card'>
-            <Card.Content>
-              <Card.Header style={{ fontSize: '0.85em', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
-                {t('dashboard.charts.quota.title')}
-              </Card.Header>
-              <div style={{ fontSize: '1.8em', fontWeight: 700, color: '#1e293b', margin: '4px 0' }}>
-                {summaryData.todayQuota.toFixed(3)}
-              </div>
-              <div className='chart-container' style={{ padding: '8px 0' }}>
-                <ResponsiveContainer width='100%' height={80}>
-                  <LineChart data={timeSeriesData}>
-                    <Line
-                      type='monotone'
-                      dataKey='quota'
-                      stroke={chartColors.quota}
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </Card.Content>
-          </Card>
-        </Grid.Column>
-
-        <Grid.Column>
-          <Card fluid className='chart-card'>
-            <Card.Content>
-              <Card.Header style={{ fontSize: '0.85em', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
-                {t('dashboard.charts.tokens.title')}
-              </Card.Header>
-              <div style={{ fontSize: '1.8em', fontWeight: 700, color: '#1e293b', margin: '4px 0' }}>
-                {summaryData.todayTokens.toLocaleString()}
-              </div>
-              <div className='chart-container' style={{ padding: '8px 0' }}>
-                <ResponsiveContainer width='100%' height={80}>
-                  <LineChart data={timeSeriesData}>
-                    <Line
-                      type='monotone'
-                      dataKey='tokens'
-                      stroke={chartColors.tokens}
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </Card.Content>
-          </Card>
-        </Grid.Column>
-      </Grid>
-
-      <Card fluid className='chart-card'>
-        <Card.Content>
-          <Card.Header style={{ fontSize: '1em', color: '#1e293b', fontWeight: 600 }}>
-            {t('dashboard.statistics.title')}
-          </Card.Header>
-          <div className='chart-container'>
-            <ResponsiveContainer width='100%' height={320}>
-              <BarChart data={modelData}>
-                <CartesianGrid strokeDasharray='3 3' vertical={false} opacity={0.08} />
-                <XAxis {...xAxisConfig} />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11, fill: '#94a3b8' }}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: '#fff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
-                    fontSize: '13px',
-                  }}
-                  labelFormatter={(label) => `${formatDate(label)}`}
-                />
-                <Legend
-                  wrapperStyle={{ paddingTop: '16px', fontSize: '12px' }}
-                />
-                {models.map((model, index) => (
-                  <Bar
-                    key={model}
-                    dataKey={model}
-                    stackId='a'
-                    fill={chartColors.barColors[index % chartColors.barColors.length]}
-                    name={model}
-                    radius={[6, 6, 0, 0]}
-                  />
+    <div className='overview'>
+      <div className='overview-heading'>
+        <h1>{t('dashboard.title')}</h1>
+        <span className='date-range'>
+          <Icon name='calendar alternate outline' />{days[0].date} <span>→</span> {days[6].date}
+        </span>
+      </div>
+      <Stats days={days} available={isAuthenticated && rows !== null} />
+      <div className={`instruments${expanded ? '' : ' compact'}`}>
+        <Panel title={t('dashboard.statistics.title')} icon='chart bar'>
+          <div className='plot'>
+            <ResponsiveContainer width='100%' height='100%'>
+              <BarChart data={days} margin={{ top: 6, right: 8 }}>
+                <CartesianGrid {...grid} />
+                <XAxis {...xAxis} />
+                <YAxis {...yAxis} domain={models.length ? [0, 'auto'] : [0, 4]} />
+                <Tooltip contentStyle={tooltip} cursor={{ fill: 'var(--line)' }} />
+                {models.map(({ name, color }) => (
+                  <Bar key={name} dataKey={(day) => day.models.get(name) || 0} name={name} stackId='models' fill={color} maxBarSize={38} isAnimationActive={false} />
                 ))}
+                {models.length > 0 && <Legend />}
               </BarChart>
             </ResponsiveContainer>
+            {!models.length && (
+              <div className='empty-plot'>
+                {isAuthenticated ? t('dashboard.empty') : (
+                  <Link to='/login'><Icon name='lock' />{t('dashboard.login')}</Link>
+                )}
+              </div>
+            )}
           </div>
-        </Card.Content>
-      </Card>
+        </Panel>
+        {expanded && (
+          <>
+            <Panel title={t('dashboard.model_quota.title')} icon='chart pie'>
+              <div className='plot'><QuotaChart models={models} /></div>
+            </Panel>
+            <Panel title={t('dashboard.request_trend.title')} icon='chart line'>
+              <div className='plot trend'>
+                <ResponsiveContainer width='100%' height='100%'>
+                  <LineChart data={days} margin={{ top: 6 }}>
+                    <CartesianGrid {...grid} />
+                    <XAxis {...xAxis} />
+                    <YAxis {...yAxis} yAxisId='requests' />
+                    <YAxis {...yAxis} yAxisId='quota' orientation='right' />
+                    <Tooltip contentStyle={tooltip} />
+                    <Legend />
+                    {models.length > 0 && metrics.slice(0, 2).map(({ key, color }) => (
+                      <Line key={key} dataKey={key} yAxisId={key} name={t(`dashboard.request_trend.${key}`)} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+                {!models.length && <div className='empty-plot'>{t('dashboard.empty')}</div>}
+              </div>
+            </Panel>
+            <SystemInfo />
+          </>
+        )}
+      </div>
     </div>
   );
 };

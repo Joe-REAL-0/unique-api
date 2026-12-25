@@ -62,18 +62,11 @@ const OtherSetting = () => {
     await updateOption(key, inputs[key]);
   };
 
-  const saveBtnStyle = {
-    backgroundColor: '#6366f1',
-    color: 'white',
-    borderRadius: '8px',
-    fontWeight: 500,
-  };
-
   return (
     <Grid columns={1}>
       <Grid.Column>
         <Form loading={loading}>
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.other.notice.title')}
           </Header>
           <Form.Group widths='equal'>
@@ -86,12 +79,12 @@ const OtherSetting = () => {
               style={{ minHeight: 100, fontFamily: 'JetBrains Mono, Consolas' }}
             />
           </Form.Group>
-          <Form.Button onClick={() => updateOption('Notice', inputs.Notice)} style={saveBtnStyle}>
+          <Form.Button primary onClick={() => updateOption('Notice', inputs.Notice)}>
             {t('setting.other.notice.buttons.save')}
           </Form.Button>
 
           <Divider />
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.other.system.title')}
           </Header>
           <Form.Group widths='equal'>
@@ -103,7 +96,7 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={() => updateOption('SystemName', inputs.SystemName)} style={saveBtnStyle}>
+          <Form.Button primary onClick={() => updateOption('SystemName', inputs.SystemName)}>
             {t('setting.other.system.buttons.save_name')}
           </Form.Button>
           <Form.Group widths='equal'>
@@ -123,7 +116,7 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={() => updateOption('Theme', inputs.Theme)} style={saveBtnStyle}>
+          <Form.Button primary onClick={() => updateOption('Theme', inputs.Theme)}>
             {t('setting.other.system.buttons.save_theme')}
           </Form.Button>
           <Form.Group widths='equal'>
@@ -136,12 +129,12 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={() => updateOption('Logo', inputs.Logo)} style={saveBtnStyle}>
+          <Form.Button primary onClick={() => updateOption('Logo', inputs.Logo)}>
             {t('setting.other.system.buttons.save_logo')}
           </Form.Button>
 
           <Divider />
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.other.content.title')}
           </Header>
           <Form.Group widths='equal'>
@@ -154,7 +147,7 @@ const OtherSetting = () => {
               style={{ minHeight: 150, fontFamily: 'JetBrains Mono, Consolas' }}
             />
           </Form.Group>
-          <Form.Button onClick={() => submitOption('HomePageContent')} style={saveBtnStyle}>
+          <Form.Button primary onClick={() => submitOption('HomePageContent')}>
             {t('setting.other.content.buttons.save_homepage')}
           </Form.Button>
           <Form.Group widths='equal'>
@@ -167,7 +160,7 @@ const OtherSetting = () => {
               style={{ minHeight: 150, fontFamily: 'JetBrains Mono, Consolas' }}
             />
           </Form.Group>
-          <Form.Button onClick={() => updateOption('About', inputs.About)} style={saveBtnStyle}>
+          <Form.Button primary onClick={() => updateOption('About', inputs.About)}>
             {t('setting.other.content.buttons.save_about')}
           </Form.Button>
           <Form.Group widths='equal'>
@@ -179,7 +172,7 @@ const OtherSetting = () => {
               onChange={handleInputChange}
             />
           </Form.Group>
-          <Form.Button onClick={() => submitOption('Footer')} style={saveBtnStyle}>
+          <Form.Button primary onClick={() => submitOption('Footer')}>
             {t('setting.other.content.buttons.save_footer')}
           </Form.Button>
         </Form>

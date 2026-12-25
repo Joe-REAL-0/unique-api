@@ -39,7 +39,7 @@ const Setting = () => {
     <div className='dashboard-container'>
       <Card fluid className='chart-card'>
         <Card.Content>
-          <Card.Header style={{ color: '#1e293b', fontSize: '1.2em', fontWeight: 600 }}>
+          <Card.Header>
             {t('setting.title')}
           </Card.Header>
           <Tab

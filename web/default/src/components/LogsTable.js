@@ -282,16 +282,13 @@ const LogsTable = () => {
         {t('log.usage_details')}（{t('log.total_quota')}：
         {showStat && renderQuota(stat.quota, t)}
         {!showStat && (
-          <span
-            onClick={handleEyeClick}
-            style={{ cursor: 'pointer', color: 'gray' }}
-          >
+          <button className='quota-reveal' onClick={handleEyeClick}>
             {t('log.click_to_view')}
-          </span>
+          </button>
         )}
         ）
       </Header>
-      <Form>
+      <Form className='log-filters'>
         <Form.Group>
           <Form.Input
             fluid
@@ -334,6 +331,7 @@ const LogsTable = () => {
             onChange={handleInputChange}
           />
           <Form.Button
+            primary
             fluid
             label={t('log.buttons.query')}
             size={'small'}
@@ -460,7 +458,7 @@ const LogsTable = () => {
                 </Table.HeaderCell>
               </>
             )}
-            <Table.HeaderCell>{t('log.table.detail')}</Table.HeaderCell>
+            <Table.HeaderCell className='static-heading'>{t('log.table.detail')}</Table.HeaderCell>
           </Table.Row>
         </Table.Header>
 
@@ -474,10 +472,10 @@ const LogsTable = () => {
               if (log.deleted) return <></>;
               return (
                 <Table.Row key={log.id}>
-                  <Table.Cell>
+                  <Table.Cell data-label={t('log.table.time')}>
                     {renderTimestamp(log.created_at, log.request_id)}
                   </Table.Cell>
-                  <Table.Cell>
+                  <Table.Cell data-label={t('log.table.channel')}>
                     {log.channel ? (
                       <Label
                         basic
@@ -490,13 +488,13 @@ const LogsTable = () => {
                       ''
                     )}
                   </Table.Cell>
-                  <Table.Cell>{renderType(log.type)}</Table.Cell>
-                  <Table.Cell>
+                  <Table.Cell data-label={t('log.table.type')}>{renderType(log.type)}</Table.Cell>
+                  <Table.Cell data-label={t('log.table.model')}>
                     {log.model_name ? renderColorLabel(log.model_name) : ''}
                   </Table.Cell>
                   {showUserTokenQuota() && (
                     <>
-                      <Table.Cell>
+                      <Table.Cell data-label={t('log.table.username')}>
                         {log.username ? (
                           <Label basic>
                             {log.username}
@@ -505,23 +503,23 @@ const LogsTable = () => {
                           ''
                         )}
                       </Table.Cell>
-                      <Table.Cell>
+                      <Table.Cell data-label={t('log.table.token_name')}>
                         {log.token_name ? renderColorLabel(log.token_name) : ''}
                       </Table.Cell>
 
-                      <Table.Cell>
+                      <Table.Cell data-label={t('log.table.prompt_tokens')}>
                         {log.prompt_tokens ? log.prompt_tokens : ''}
                       </Table.Cell>
-                      <Table.Cell>
+                      <Table.Cell data-label={t('log.table.completion_tokens')}>
                         {log.completion_tokens ? log.completion_tokens : ''}
                       </Table.Cell>
-                      <Table.Cell>
+                      <Table.Cell data-label={t('log.table.quota')}>
                         {log.quota ? renderQuota(log.quota, t, 6) : ''}
                       </Table.Cell>
                     </>
                   )}
 
-                  <Table.Cell>{renderDetail(log)}</Table.Cell>
+                  <Table.Cell data-label={t('log.table.detail')}>{renderDetail(log)}</Table.Cell>
                 </Table.Row>
               );
             })}

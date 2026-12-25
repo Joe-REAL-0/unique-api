@@ -1,5 +1,7 @@
 {
   "header": {
+    "language": "Language",
+    "menu": "Navigation menu",
     "home": "Home",
     "channel": "Channel",
     "token": "Token",
@@ -412,6 +414,10 @@
     }
   },
   "dashboard": {
+    "title": "Usage overview",
+    "empty": "No data",
+    "login": "Log in to view usage",
+    "refresh": "Refresh usage",
     "charts": {
       "requests": {
         "title": "Requests",
@@ -427,7 +433,7 @@
       }
     },
     "statistics": {
-      "title": "Model Token Usage (7 Days)",
+      "title": "Model token usage",
       "tooltip": {
         "date": "Date",
         "value": "Value"
@@ -775,7 +781,11 @@
   },
   "auth": {
     "login": {
-      "title": "User Login",
+      "title": "Admin login",
+      "hint": "Enter your API token to access admin tools.",
+      "required": "Enter your API token",
+      "invalid": "Invalid token",
+      "failed": "Verification failed. Check your connection.",
       "username": "Username / Email",
       "password": "Password",
       "button": "Login",

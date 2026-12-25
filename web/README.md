@@ -21,9 +21,9 @@
 
 默认主题，由 [JustSong](https://github.com/songquanpeng) 开发。
 
-预览：
-|![image](https://github.com/songquanpeng/one-api/assets/39998050/ccfbc668-3a7f-4bc1-87da-7eacfd7bf371)|![image](https://github.com/songquanpeng/one-api/assets/39998050/a63ed547-44b9-45db-b43a-ecea07d60840)|
-|:---:|:---:|
+采用深色直角面板、细边框和荧光绿强调色。未配置自定义首页时，首页展示用量概览：登录后可查看今日指标和近七日图表。手机端导航折叠，渠道与日志按字段名和值逐行显示。
+
+全局颜色与控件样式位于 `default/src/index.css`，概览布局位于 `default/src/pages/Dashboard/Dashboard.css`。
 
 ### 主题：berry
 

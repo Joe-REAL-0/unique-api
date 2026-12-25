@@ -39,8 +39,11 @@ docker run --name unique-api -d --restart always -p 3000:3000 -e TZ=Asia/Shangha
 
 ## 使用方法
 
-部署完成后，使用系统配置好的唯一令牌即可。
-无论是用来登录后台管理系统，还是配置给客户端作为 `OPENAI_API_KEY`，只需这一个 Token。
+无需预设 `API_TOKEN`。首次启动时，服务自动生成随机令牌，保存到启动工作目录的 `.api-token`。从同一目录重启会复用该文件。日志只提示文件位置，不显示令牌。
+
+在启动目录用 PowerShell 执行 `Get-Content .\.api-token`，或在 Linux/macOS 执行 `cat .api-token`。Docker 容器内的路径为 `/data/.api-token`，请持久化 `/data`。
+
+同一个令牌用于登录管理后台和配置客户端的 `OPENAI_API_KEY`，请勿分享。环境变量或 `.env` 中指定的非空 `API_TOKEN` 优先，不会覆盖已生成的文件。若要重新生成，先停服、取消手动配置并删除 `.api-token`，再启动服务并更新客户端。
 
 ## 注意
 

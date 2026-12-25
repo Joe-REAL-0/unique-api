@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-var SystemName = "One API"
+var SystemName = "Unique API"
 var ServerAddress = "http://localhost:3000"
 var Footer = ""
 var Logo = ""
@@ -26,7 +26,7 @@ var DisplayTokenStatEnabled = true
 
 var SessionSecret = uuid.New().String()
 
-var apiToken = env.String("API_TOKEN", "")
+var apiToken = strings.TrimSpace(os.Getenv("API_TOKEN"))
 var apiTokenRWMutex sync.RWMutex
 
 func GetAPIToken() string {
