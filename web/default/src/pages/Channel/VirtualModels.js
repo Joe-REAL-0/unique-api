@@ -121,10 +121,17 @@ function VirtualModels() {
 
   return (
     <>
-      <Button size='small' loading={loading} onClick={load}>
+      <Button size='small' loading={loading} disabled={loading} onClick={load}>
         {t('channel.virtual_models.title')}
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} size='large'>
+      <Modal
+        className='virtual-models-modal'
+        open={open}
+        onClose={() => !saving && setOpen(false)}
+        closeOnDimmerClick={!saving}
+        closeOnEscape={!saving}
+        size='large'
+      >
         <Modal.Header>{t('channel.virtual_models.title')}</Modal.Header>
         <Modal.Content scrolling>
           <Message info>
@@ -134,144 +141,150 @@ function VirtualModels() {
             <br />
             {t('channel.virtual_models.billing')}
           </Message>
+          {routes.length === 0 && (
+            <Message>{t('channel.virtual_models.empty')}</Message>
+          )}
           {routes.map((route, routeIndex) => (
             <Segment key={routeIndex}>
               <Form onSubmit={(event) => event.preventDefault()}>
-                <Form.Input
-                  label={t('channel.virtual_models.name')}
-                  value={route.name}
-                  onChange={(event, data) =>
-                    updateRoute(routeIndex, { name: data.value })
-                  }
-                />
-                {route.candidates.map((candidate, candidateIndex) => {
-                  const channel = channels.find(
-                    (item) => String(item.id) === String(candidate.channel_id)
-                  );
-                  const modelOptions = (channel?.models || '')
-                    .split(',')
-                    .map((model) => model.trim())
-                    .filter(Boolean);
-                  return (
-                    <div className='virtual-candidate' key={candidateIndex}>
-                      <Form.Field>
-                        <label>
-                          {t('channel.virtual_models.channel')} ·{' '}
-                          {candidateIndex + 1}
-                        </label>
-                        <select
+                <fieldset disabled={saving}>
+                  <Form.Input
+                    label={t('channel.virtual_models.name')}
+                    value={route.name}
+                    onChange={(event, data) =>
+                      updateRoute(routeIndex, { name: data.value })
+                    }
+                  />
+                  {route.candidates.map((candidate, candidateIndex) => {
+                    const channel = channels.find(
+                      (item) => String(item.id) === String(candidate.channel_id)
+                    );
+                    const modelOptions = (channel?.models || '')
+                      .split(',')
+                      .map((model) => model.trim())
+                      .filter(Boolean);
+                    return (
+                      <div className='virtual-candidate' key={candidateIndex}>
+                        <Form.Select
+                          label={t('channel.virtual_models.priority', {
+                            number: candidateIndex + 1,
+                          })}
                           aria-label={t('channel.virtual_models.channel')}
+                          placeholder={t('channel.virtual_models.channel')}
+                          fluid
+                          search
+                          selection
+                          disabled={saving}
                           value={candidate.channel_id}
-                          onChange={(event) =>
+                          options={channels.map((item) => ({
+                            key: String(item.id),
+                            value: String(item.id),
+                            text: `${item.name || item.id}${
+                              item.status === 1
+                                ? ''
+                                : ` (${t('channel.table.status_disabled')})`
+                            }`,
+                          }))}
+                          onChange={(event, data) =>
                             updateCandidate(routeIndex, candidateIndex, {
-                              channel_id: event.target.value,
+                              channel_id: data.value,
                               model: '',
                             })
                           }
-                        >
-                          <option value=''>
-                            {t('channel.virtual_models.channel')}
-                          </option>
-                          {channels.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name || item.id}
-                              {item.status === 1
-                                ? ''
-                                : ` (${t('channel.table.status_disabled')})`}
-                            </option>
-                          ))}
-                        </select>
-                      </Form.Field>
-                      <Form.Field>
-                        <label>{t('channel.virtual_models.model')}</label>
-                        <select
+                        />
+                        <Form.Select
+                          label={t('channel.virtual_models.model')}
                           aria-label={t('channel.virtual_models.model')}
-                          disabled={!channel}
+                          placeholder={t('channel.virtual_models.model')}
+                          fluid
+                          search
+                          selection
+                          disabled={!channel || saving}
                           value={candidate.model}
-                          onChange={(event) =>
+                          options={[...new Set(modelOptions)].map((model) => ({
+                            key: model,
+                            value: model,
+                            text: model,
+                          }))}
+                          onChange={(event, data) =>
                             updateCandidate(routeIndex, candidateIndex, {
-                              model: event.target.value,
+                              model: data.value,
                             })
                           }
-                        >
-                          <option value=''>
-                            {t('channel.virtual_models.model')}
-                          </option>
-                          {modelOptions.map((model) => (
-                            <option key={model} value={model}>
-                              {model}
-                            </option>
-                          ))}
-                        </select>
-                      </Form.Field>
-                      <Button
-                        type='button'
-                        size='tiny'
-                        disabled={candidateIndex === 0}
-                        onClick={() =>
-                          moveCandidate(routeIndex, candidateIndex, -1)
-                        }
-                      >
-                        {t('channel.virtual_models.up')}
-                      </Button>
-                      <Button
-                        type='button'
-                        size='tiny'
-                        disabled={
-                          candidateIndex === route.candidates.length - 1
-                        }
-                        onClick={() =>
-                          moveCandidate(routeIndex, candidateIndex, 1)
-                        }
-                      >
-                        {t('channel.virtual_models.down')}
-                      </Button>
-                      <Button
-                        type='button'
-                        size='tiny'
-                        negative
-                        onClick={() =>
-                          updateRoute(routeIndex, {
-                            candidates: route.candidates.filter(
-                              (_, index) => index !== candidateIndex
-                            ),
-                          })
-                        }
-                      >
-                        {t('channel.buttons.delete')}
-                      </Button>
-                    </div>
-                  );
-                })}
-                <Button
-                  type='button'
-                  size='tiny'
-                  onClick={() =>
-                    updateRoute(routeIndex, {
-                      candidates: [...route.candidates, emptyCandidate()],
-                    })
-                  }
-                >
-                  {t('channel.virtual_models.add_candidate')}
-                </Button>
-                <Button
-                  type='button'
-                  size='tiny'
-                  negative
-                  floated='right'
-                  onClick={() =>
-                    setRoutes((current) =>
-                      current.filter((_, index) => index !== routeIndex)
-                    )
-                  }
-                >
-                  {t('channel.virtual_models.delete')}
-                </Button>
+                        />
+                        <div className='virtual-candidate-actions'>
+                          <Button
+                            type='button'
+                            size='tiny'
+                            disabled={candidateIndex === 0}
+                            onClick={() =>
+                              moveCandidate(routeIndex, candidateIndex, -1)
+                            }
+                          >
+                            {t('channel.virtual_models.up')}
+                          </Button>
+                          <Button
+                            type='button'
+                            size='tiny'
+                            disabled={
+                              candidateIndex === route.candidates.length - 1
+                            }
+                            onClick={() =>
+                              moveCandidate(routeIndex, candidateIndex, 1)
+                            }
+                          >
+                            {t('channel.virtual_models.down')}
+                          </Button>
+                          <Button
+                            type='button'
+                            size='tiny'
+                            negative
+                            onClick={() =>
+                              updateRoute(routeIndex, {
+                                candidates: route.candidates.filter(
+                                  (_, index) => index !== candidateIndex
+                                ),
+                              })
+                            }
+                          >
+                            {t('channel.buttons.delete')}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div className='virtual-route-actions'>
+                    <Button
+                      type='button'
+                      size='tiny'
+                      onClick={() =>
+                        updateRoute(routeIndex, {
+                          candidates: [...route.candidates, emptyCandidate()],
+                        })
+                      }
+                    >
+                      {t('channel.virtual_models.add_candidate')}
+                    </Button>
+                    <Button
+                      type='button'
+                      size='tiny'
+                      negative
+                      onClick={() =>
+                        setRoutes((current) =>
+                          current.filter((_, index) => index !== routeIndex)
+                        )
+                      }
+                    >
+                      {t('channel.virtual_models.delete')}
+                    </Button>
+                  </div>
+                </fieldset>
               </Form>
             </Segment>
           ))}
           <Button
             type='button'
+            disabled={saving}
             onClick={() =>
               setRoutes((current) => [
                 ...current,
@@ -283,7 +296,7 @@ function VirtualModels() {
           </Button>
         </Modal.Content>
         <Modal.Actions>
-          <Button onClick={() => setOpen(false)}>
+          <Button disabled={saving} onClick={() => setOpen(false)}>
             {t('channel.edit.buttons.cancel')}
           </Button>
           <Button primary loading={saving} disabled={saving} onClick={save}>

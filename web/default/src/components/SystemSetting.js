@@ -60,10 +60,10 @@ const SystemSetting = () => {
     <Grid columns={1}>
       <Grid.Column>
         <Form loading={loading}>
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.system.general.title')}
           </Header>
-          <Message info style={{ borderRadius: '8px' }}>
+          <Message info>
             {t('setting.system.general.server_address')}
           </Message>
           <Form.Group widths='equal'>
@@ -77,12 +77,7 @@ const SystemSetting = () => {
           </Form.Group>
           <Form.Button
             onClick={submitServerAddress}
-            style={{
-              backgroundColor: '#6366f1',
-              color: 'white',
-              borderRadius: '8px',
-              fontWeight: 500,
-            }}
+            primary
           >
             {t('setting.system.general.buttons.update')}
           </Form.Button>

@@ -148,18 +148,11 @@ const OperationSetting = () => {
     showError('日志清理失败：' + message);
   };
 
-  const saveBtnStyle = {
-    backgroundColor: '#6366f1',
-    color: 'white',
-    borderRadius: '8px',
-    fontWeight: 500,
-  };
-
   return (
     <Grid columns={1}>
       <Grid.Column>
         <Form loading={loading}>
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.operation.ratio.title')}
           </Header>
           <Form.Group widths='equal'>
@@ -197,13 +190,13 @@ const OperationSetting = () => {
           </Form.Group>
           <Form.Button
             onClick={() => { submitConfig('ratio').then(); }}
-            style={saveBtnStyle}
+            primary
           >
             {t('setting.operation.ratio.buttons.save')}
           </Form.Button>
 
           <Divider />
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.operation.log.title')}
           </Header>
           <Form.Group inline>
@@ -225,13 +218,13 @@ const OperationSetting = () => {
           </Form.Group>
           <Form.Button
             onClick={() => { deleteHistoryLogs().then(); }}
-            style={saveBtnStyle}
+            negative
           >
             {t('setting.operation.log.buttons.clean')}
           </Form.Button>
 
           <Divider />
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.operation.monitor.title')}
           </Header>
           <Form.Group widths={3}>
@@ -262,13 +255,13 @@ const OperationSetting = () => {
           </Form.Group>
           <Form.Button
             onClick={() => { submitConfig('monitor').then(); }}
-            style={saveBtnStyle}
+            primary
           >
             {t('setting.operation.monitor.buttons.save')}
           </Form.Button>
 
           <Divider />
-          <Header as='h3' style={{ color: '#1e293b', fontSize: '1.1em' }}>
+          <Header as='h3'>
             {t('setting.operation.general.title')}
           </Header>
           <Form.Group widths={4}>
@@ -325,7 +318,7 @@ const OperationSetting = () => {
           </Form.Group>
           <Form.Button
             onClick={() => { submitConfig('general').then(); }}
-            style={saveBtnStyle}
+            primary
           >
             {t('setting.operation.general.buttons.save')}
           </Form.Button>

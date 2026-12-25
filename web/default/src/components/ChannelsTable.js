@@ -505,10 +505,10 @@ const ChannelsTable = () => {
             >
               {t('channel.table.priority')}
             </Table.HeaderCell>
-            <Table.HeaderCell hidden={!showDetail}>
+            <Table.HeaderCell className='static-heading' hidden={!showDetail}>
               {t('channel.table.test_model')}
             </Table.HeaderCell>
-            <Table.HeaderCell>{t('channel.table.actions')}</Table.HeaderCell>
+            <Table.HeaderCell className='static-heading'>{t('channel.table.actions')}</Table.HeaderCell>
           </Table.Row>
         </Table.Header>
 
@@ -522,14 +522,14 @@ const ChannelsTable = () => {
               if (channel.deleted) return <></>;
               return (
                 <Table.Row key={channel.id}>
-                  <Table.Cell>{channel.id}</Table.Cell>
-                  <Table.Cell>
+                  <Table.Cell data-label={t('channel.table.id')}>{channel.id}</Table.Cell>
+                  <Table.Cell data-label={t('channel.table.name')}>
                     {channel.name ? channel.name : t('channel.table.no_name')}
                   </Table.Cell>
-                  <Table.Cell>{renderGroup(channel.group)}</Table.Cell>
-                  <Table.Cell>{renderType(channel.type, t)}</Table.Cell>
-                  <Table.Cell>{renderStatus(channel.status, t)}</Table.Cell>
-                  <Table.Cell>
+                  <Table.Cell data-label={t('channel.table.group')}>{renderGroup(channel.group)}</Table.Cell>
+                  <Table.Cell data-label={t('channel.table.type')}>{renderType(channel.type, t)}</Table.Cell>
+                  <Table.Cell data-label={t('channel.table.status')}>{renderStatus(channel.status, t)}</Table.Cell>
+                  <Table.Cell data-label={t('channel.table.response_time')}>
                     <Popup
                       content={
                         channel.test_time
@@ -541,7 +541,7 @@ const ChannelsTable = () => {
                       basic
                     />
                   </Table.Cell>
-                  <Table.Cell>
+                  <Table.Cell data-label={t('channel.table.balance')}>
                     <Popup
                       trigger={
                         <span
@@ -557,7 +557,7 @@ const ChannelsTable = () => {
                       basic
                     />
                   </Table.Cell>
-                  <Table.Cell hidden={!showDetail}>
+                  <Table.Cell data-label={t('channel.table.priority')} hidden={!showDetail}>
                     <Popup
                       trigger={
                         <Input
@@ -579,7 +579,7 @@ const ChannelsTable = () => {
                       basic
                     />
                   </Table.Cell>
-                  <Table.Cell hidden={!showDetail}>
+                  <Table.Cell data-label={t('channel.table.test_model')} hidden={!showDetail}>
                     <Dropdown
                       placeholder={t('channel.table.select_test_model')}
                       selection
@@ -665,7 +665,7 @@ const ChannelsTable = () => {
         <Table.Footer>
           <Table.Row>
             <Table.HeaderCell colSpan={showDetail ? '10' : '8'}>
-              <Button size='tiny' as={Link} to='/channel/add' loading={loading}>
+              <Button primary size='tiny' as={Link} to='/channel/add' loading={loading}>
                 {t('channel.buttons.add')}
               </Button>
               <Button

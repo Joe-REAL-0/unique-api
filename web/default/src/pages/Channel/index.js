@@ -11,8 +11,8 @@ const Channel = () => {
     <div className='dashboard-container'>
       <Card fluid className='chart-card'>
         <Card.Content>
-          <Card.Header className='header' style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            {t('channel.title')}
+          <Card.Header className='header channel-page-header'>
+            <span>{t('channel.title')}</span>
             <VirtualModels />
           </Card.Header>
           <ChannelsTable />

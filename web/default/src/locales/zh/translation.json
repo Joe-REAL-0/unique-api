@@ -1,5 +1,7 @@
 {
   "header": {
+    "language": "语言",
+    "menu": "导航菜单",
     "home": "首页",
     "channel": "渠道",
     "token": "令牌",
@@ -38,6 +40,8 @@
   "channel": {
     "title": "管理渠道",
     "virtual_models": {
+      "priority": "优先级 {{number}}",
+      "empty": "尚未配置虚拟模型，添加后即可设置自动故障切换。",
       "title": "虚拟模型",
       "visibility": "配置后，/v1/models 只列出虚拟模型。删除全部虚拟模型并保存后，恢复原模型列表。",
       "routing": "首次请求或空闲满 1 小时后，系统会检测全部候选模型。按从上到下的顺序转发，跳过禁用渠道。失败的候选会被移除，全部耗尽时复检一次。流式响应开始后不再切换。",
@@ -431,6 +435,10 @@
     }
   },
   "dashboard": {
+    "title": "用量概览",
+    "empty": "暂无数据",
+    "login": "登录后查看用量",
+    "refresh": "刷新用量",
     "charts": {
       "requests": {
         "title": "请求次数",
@@ -446,7 +454,7 @@
       }
     },
     "statistics": {
-      "title": "近 7 日模型 Token 消耗",
+      "title": "模型 Token 消耗",
       "tooltip": {
         "date": "日期",
         "value": "数值"
@@ -816,10 +824,14 @@
   },
   "auth": {
     "login": {
-      "title": "用户登录",
+      "title": "管理员认证",
+      "hint": "请输入 API Token 以访问管理功能。",
+      "required": "请输入 Token",
+      "invalid": "Token 无效",
+      "failed": "验证失败，请检查网络连接",
       "username": "用户名 / 邮箱地址",
       "password": "密码",
-      "button": "登录",
+      "button": "验证并登录",
       "forgot_password": "忘记密码？",
       "reset_password": "点击重置",
       "no_account": "没有账户？",

@@ -1,5 +1,7 @@
 {
   "header": {
+    "language": "Language",
+    "menu": "Navigation menu",
     "home": "Home",
     "channel": "Channel",
     "token": "Token",
@@ -38,6 +40,8 @@
   "channel": {
     "title": "Channel Management",
     "virtual_models": {
+      "priority": "Priority {{number}}",
+      "empty": "No virtual models configured. Add one to set up automatic failover.",
       "title": "Virtual Models",
       "visibility": "When configured, /v1/models lists only virtual models. Delete all virtual models and save to restore the original list.",
       "routing": "Each virtual model checks its candidates on first use and after 1 hour of inactivity. Requests follow the order below, skipping disabled channels. Failed candidates are removed. When none remain, all are checked once more. Failover stops once streaming begins.",
@@ -431,6 +435,10 @@
     }
   },
   "dashboard": {
+    "title": "Usage overview",
+    "empty": "No data",
+    "login": "Log in to view usage",
+    "refresh": "Refresh usage",
     "charts": {
       "requests": {
         "title": "Requests",
@@ -446,7 +454,7 @@
       }
     },
     "statistics": {
-      "title": "Model Token Usage (7 Days)",
+      "title": "Model token usage",
       "tooltip": {
         "date": "Date",
         "value": "Value"
@@ -794,7 +802,11 @@
   },
   "auth": {
     "login": {
-      "title": "User Login",
+      "title": "Admin login",
+      "hint": "Enter your API token to access admin tools.",
+      "required": "Enter your API token",
+      "invalid": "Invalid token",
+      "failed": "Verification failed. Check your connection.",
       "username": "Username / Email",
       "password": "Password",
       "button": "Login",
