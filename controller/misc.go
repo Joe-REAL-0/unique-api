@@ -11,6 +11,7 @@ import (
 	"github.com/songquanpeng/one-api/common/config"
 	"github.com/songquanpeng/one-api/common/i18n"
 	"github.com/songquanpeng/one-api/common/message"
+	"github.com/songquanpeng/one-api/middleware"
 	"github.com/songquanpeng/one-api/model"
 
 	"github.com/gin-gonic/gin"
@@ -30,8 +31,8 @@ func AuthVerify(c *gin.Context) {
 		})
 		return
 	}
-	token := model.NormalizeTokenKey(req.Token)
-	if token == "" || token != model.NormalizeTokenKey(config.GetAPIToken()) {
+	token := middleware.AdminSessionToken(req.Token)
+	if token == "" {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
 			"message": "Token 无效",

@@ -15,6 +15,7 @@ import (
 	"github.com/songquanpeng/one-api/common/ctxkey"
 	"github.com/songquanpeng/one-api/common/i18n"
 	"github.com/songquanpeng/one-api/common/random"
+	"github.com/songquanpeng/one-api/middleware"
 	"github.com/songquanpeng/one-api/model"
 )
 
@@ -39,8 +40,8 @@ func Login(c *gin.Context) {
 		if loginToken == "" {
 			loginToken = loginRequest.Password
 		}
-		loginToken = model.NormalizeTokenKey(loginToken)
-		if loginToken == "" || loginToken != model.NormalizeTokenKey(config.GetAPIToken()) {
+		loginToken = middleware.AdminSessionToken(loginToken)
+		if loginToken == "" {
 			c.JSON(http.StatusOK, gin.H{
 				"message": "令牌无效",
 				"success": false,

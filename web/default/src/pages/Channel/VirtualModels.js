@@ -12,6 +12,7 @@ function VirtualModels() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [routes, setRoutes] = useState([]);
+  const [version, setVersion] = useState('');
   const [channels, setChannels] = useState([]);
 
   const load = async () => {
@@ -22,6 +23,7 @@ function VirtualModels() {
       if (
         !response.data?.success ||
         !data ||
+        !data.version ||
         !Array.isArray(data.routes) ||
         !Array.isArray(data.channels)
       ) {
@@ -29,6 +31,7 @@ function VirtualModels() {
           response.data?.message || 'Invalid virtual model response'
         );
       }
+      setVersion(data.version);
       setRoutes(
         data.routes.map((route) => ({
           name: route.name || '',
@@ -97,7 +100,7 @@ function VirtualModels() {
     }
     setSaving(true);
     try {
-      const response = await API.put(endpoint, {
+      const payload = {
         routes: routes.map((route) => ({
           name: route.name.trim(),
           candidates: route.candidates.map((candidate) => ({
@@ -105,7 +108,14 @@ function VirtualModels() {
             model: candidate.model,
           })),
         })),
+      };
+      const response = await API.put(endpoint, payload, {
+        headers: { 'If-Match': `"${version}"` },
+        validateStatus: (status) => status < 300 || status === 409 || status === 412,
       });
+      if (!response) return;
+      if (response.status === 409 || response.status === 412)
+        throw new Error(t('channel.virtual_models.conflict'));
       if (!response.data?.success)
         throw new Error(
           response.data?.message || 'Unable to save virtual models'

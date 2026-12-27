@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/songquanpeng/one-api/common/config"
@@ -83,18 +84,17 @@ func GetChannelById(id int, selectAll bool) (*Channel, error) {
 }
 
 func BatchInsertChannels(channels []Channel) error {
-	var err error
-	err = DB.Create(&channels).Error
-	if err != nil {
-		return err
-	}
-	for _, channel_ := range channels {
-		err = channel_.AddAbilities()
-		if err != nil {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&channels).Error; err != nil {
 			return err
 		}
-	}
-	return nil
+		for i := range channels {
+			if err := channels[i].addAbilities(tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (channel *Channel) GetPriority() int64 {
@@ -135,14 +135,36 @@ func (channel *Channel) Insert() error {
 }
 
 func (channel *Channel) Update() error {
-	var err error
-	err = DB.Model(channel).Updates(channel).Error
-	if err != nil {
-		return err
-	}
-	DB.Model(channel).First(channel, "id = ?", channel.Id)
-	err = channel.UpdateAbilities()
-	return err
+	return channel.UpdateWithGuard(false)
+}
+
+var ErrChannelNotDisabled = errors.New("channel must be manually disabled")
+
+// UpdateWithGuard checks the status in the write itself. A concurrent activation
+// must not turn a staging-only edit into a live routing change.
+func (channel *Channel) UpdateWithGuard(disabledOnly bool) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		query := tx.Model(&Channel{}).Where("id = ?", channel.Id)
+		if disabledOnly {
+			query = query.Where("status = ?", ChannelStatusManuallyDisabled)
+		}
+		if err := query.Omit("id").Updates(channel).Error; err != nil {
+			return err
+		}
+		// MySQL can report zero affected rows for a no-op update.
+		var saved Channel
+		if err := tx.Omit("key").First(&saved, channel.Id).Error; err != nil {
+			return err
+		}
+		if disabledOnly && saved.Status != ChannelStatusManuallyDisabled {
+			return ErrChannelNotDisabled
+		}
+		if err := tx.Where("channel_id = ?", channel.Id).Delete(&Ability{}).Error; err != nil {
+			return err
+		}
+		*channel = saved
+		return channel.addAbilities(tx)
+	})
 }
 
 func (channel *Channel) UpdateResponseTime(responseTime int64) {
@@ -166,13 +188,16 @@ func (channel *Channel) UpdateBalance(balance float64) {
 }
 
 func (channel *Channel) Delete() error {
-	var err error
-	err = DB.Delete(channel).Error
-	if err != nil {
-		return err
-	}
-	err = channel.DeleteAbilities()
-	return err
+	return DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Delete(channel)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.Where("channel_id = ?", channel.Id).Delete(&Ability{}).Error
+	})
 }
 
 func (channel *Channel) LoadConfig() (ChannelConfig, error) {
@@ -188,11 +213,14 @@ func (channel *Channel) LoadConfig() (ChannelConfig, error) {
 }
 
 func UpdateChannelStatusById(id int, status int) {
-	err := UpdateAbilityStatus(id, status == ChannelStatusEnabled)
-	if err != nil {
-		logger.SysError("failed to update ability status: " + err.Error())
-	}
-	err = DB.Model(&Channel{}).Where("id = ?", id).Update("status", status).Error
+	// A late monitor result must never reverse a manual disable.
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&Channel{}).Where("id = ? AND status <> ?", id, ChannelStatusManuallyDisabled).Update("status", status)
+		if result.Error != nil || result.RowsAffected == 0 {
+			return result.Error
+		}
+		return tx.Model(&Ability{}).Where("channel_id = ?", id).Update("enabled", status == ChannelStatusEnabled).Error
+	})
 	if err != nil {
 		logger.SysError("failed to update channel status: " + err.Error())
 	}

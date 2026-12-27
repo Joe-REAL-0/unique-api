@@ -12,6 +12,7 @@ func SetApiRouter(router *gin.Engine) {
 	apiRouter := router.Group("/api")
 	apiRouter.Use(gzip.Gzip(gzip.DefaultCompression))
 	apiRouter.Use(middleware.GlobalAPIRateLimit())
+	apiRouter.Use(middleware.AgentAuth())
 	{
 		apiRouter.GET("/status", controller.GetStatus)
 		apiRouter.POST("/auth/verify", controller.AuthVerify)
@@ -29,6 +30,7 @@ func SetApiRouter(router *gin.Engine) {
 		virtualModelRoute.Use(middleware.AdminAuth())
 		virtualModelRoute.GET("/", controller.GetVirtualModels)
 		virtualModelRoute.PUT("/", controller.SaveVirtualModels)
+		virtualModelRoute.POST("/probe", controller.ProbeVirtualModel)
 		channelRoute := apiRouter.Group("/channel")
 		channelRoute.Use(middleware.AdminAuth())
 		{
@@ -38,6 +40,8 @@ func SetApiRouter(router *gin.Engine) {
 			channelRoute.GET("/:id", controller.GetChannel)
 			channelRoute.GET("/test", controller.TestChannels)
 			channelRoute.GET("/test/:id", controller.TestChannel)
+			channelRoute.POST("/discover/:id", controller.DiscoverChannelModels)
+			channelRoute.POST("/probe/:id", controller.ProbeChannel)
 			channelRoute.GET("/update_balance", controller.UpdateAllChannelsBalance)
 			channelRoute.GET("/update_balance/:id", controller.UpdateChannelBalance)
 			channelRoute.POST("/", controller.AddChannel)

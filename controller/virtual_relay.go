@@ -2,6 +2,8 @@ package controller
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -15,24 +17,35 @@ import (
 	"github.com/songquanpeng/one-api/relay/channeltype"
 	relaymodel "github.com/songquanpeng/one-api/relay/model"
 	"github.com/songquanpeng/one-api/relay/relaymode"
+	"gorm.io/gorm"
 )
 
 const virtualRouteProbeConcurrency = 8
 
-func virtualCandidateChannel(candidate model.VirtualModelCandidate) (*model.Channel, string) {
-	channel, err := candidate.Channel()
-	if err != nil || channel.Status != model.ChannelStatusEnabled || channel.Type <= channeltype.Unknown || channel.Type >= channeltype.Dummy {
-		return nil, ""
+func mappedChannelModel(channel *model.Channel, requested string) string {
+	if mapped := channel.GetModelMapping()[requested]; mapped != "" {
+		return mapped
 	}
-	actual := candidate.Model
-	if mapped := channel.GetModelMapping()[actual]; mapped != "" {
-		actual = mapped
-	}
-	return channel, actual
+	return requested
 }
 
-func checkVirtualCandidates(ctx context.Context, candidates []model.VirtualModelCandidate) []bool {
-	available := make([]bool, len(candidates))
+func virtualCandidateChannel(candidate model.VirtualModelCandidate) (*model.Channel, string, string) {
+	channel, err := candidate.Channel()
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return nil, "", "channel not found"
+	case err != nil:
+		return nil, "", "channel unavailable or model not registered"
+	case channel.Status != model.ChannelStatusEnabled:
+		return nil, "", "channel disabled"
+	case channel.Type <= channeltype.Unknown || channel.Type >= channeltype.Dummy:
+		return nil, "", "invalid channel type"
+	}
+	return channel, mappedChannelModel(channel, candidate.Model), ""
+}
+
+func checkVirtualCandidates(ctx context.Context, candidates []model.VirtualModelCandidate) []model.ProbeResult {
+	results := make([]model.ProbeResult, len(candidates))
 	sem := make(chan struct{}, virtualRouteProbeConcurrency)
 	var wg sync.WaitGroup
 probeLoop:
@@ -46,45 +59,46 @@ probeLoop:
 		go func(i int, candidate model.VirtualModelCandidate) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			channel, actual := virtualCandidateChannel(candidate)
+			channel, actual, reason := virtualCandidateChannel(candidate)
 			if channel != nil {
-				available[i] = probeVirtualModel(ctx, channel, actual) == nil
+				reason = probeVirtualModel(ctx, channel, actual)
 			}
+			results[i] = model.NewProbeResult(reason)
 		}(i, candidate)
 	}
 	wg.Wait()
-	return available
+	return results
 }
 
 func relayVirtualModel(c *gin.Context, route *model.VirtualModelRoute) {
 	ctx := c.Request.Context()
 	mode := relaymode.GetByPath(c.Request.URL.Path)
-	try := func(candidate model.VirtualModelCandidate) (bool, bool) {
-		channel, actual := virtualCandidateChannel(candidate)
+	try := func(candidate model.VirtualModelCandidate) (string, bool) {
+		channel, actual, reason := virtualCandidateChannel(candidate)
 		if channel == nil {
-			return false, false
+			return reason, false
 		}
 		middleware.SetupContextForSelectedChannel(c, channel, route.Name)
 		c.Set(ctxkey.ModelMapping, map[string]string{route.Name: actual})
 		bizErr := relayVirtualAttempt(c, mode)
 		if ctx.Err() != nil {
-			return false, true
+			return "", true
 		}
 		if bizErr == nil {
 			monitor.Emit(channel.Id, true)
-			return true, true
+			return "", true
 		}
 		if bizErr.Type == "one_api_error" {
 			switch bizErr.Code {
 			case "invalid_text_request", "get_user_quota_failed", "insufficient_user_quota", "decrease_user_quota_failed", "pre_consume_token_quota_failed":
 				c.JSON(bizErr.StatusCode, gin.H{"error": bizErr.Error})
-				return true, true
+				return "", true
 			}
 		}
-		logger.Errorf(ctx, "virtual model %s: channel %d model %s failed (status %d)", route.Name, channel.Id, actual, bizErr.StatusCode)
+		logger.Errorf(ctx, "virtual model %s: channel %d failed (status %d)", route.Name, channel.Id, bizErr.StatusCode)
 		monitor.Emit(channel.Id, false)
 		// Once streaming has started, another answer would corrupt this stream.
-		return false, c.Writer.Written()
+		return fmt.Sprintf("relay failed (HTTP %d)", bizErr.StatusCode), c.Writer.Written()
 	}
 	if !route.TryCandidates(ctx, checkVirtualCandidates, try) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": relaymodel.Error{

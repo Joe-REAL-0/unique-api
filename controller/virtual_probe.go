@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -26,14 +26,42 @@ import (
 
 const virtualProbeTimeout = 15 * time.Second
 
-// Build a fresh request: only cancellation, not the user's messages or headers,
-// is shared with the relay. Resolve provider paths and credentials as in a real call.
-func probeVirtualModel(ctx context.Context, ch *model.Channel, actual string) error {
-	ctx, cancel := context.WithTimeout(ctx, virtualProbeTimeout)
-	defer cancel()
+// Never forward credentials (including provider-specific headers) to redirects.
+func noRedirectClient(base *http.Client) *http.Client {
+	if base == nil {
+		base = http.DefaultClient
+	}
+	return &http.Client{
+		Transport: base.Transport,
+		Timeout:   base.Timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
+
+type providerProbe struct {
+	c       *gin.Context
+	meta    *meta.Meta
+	adapter adaptor.Adaptor
+	chat    *url.URL
+	client  *http.Client
+}
+
+// Build a fresh request without the caller's messages, credentials or headers.
+// Only fixed diagnostics and HTTP status codes may leave the probe boundary.
+func newProviderProbe(ctx context.Context, ch *model.Channel, actual string) (*providerProbe, string) {
+	if ch.Type <= channeltype.Unknown || ch.Type >= channeltype.Dummy {
+		return nil, "invalid channel type"
+	}
+	switch channeltype.ToAPIType(ch.Type) {
+	case apitype.OpenAI, apitype.Anthropic, apitype.Gemini, apitype.Ollama:
+	default:
+		return nil, "unsupported probe adapter"
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "/v1/chat/completions", http.NoBody)
 	if err != nil {
-		return err
+		return nil, "cannot initialize probe"
 	}
 	req.Header.Set("Content-Type", "application/json")
 	c := &gin.Context{Request: req}
@@ -42,38 +70,171 @@ func probeVirtualModel(ctx context.Context, ch *model.Channel, actual string) er
 	m.OriginModelName, m.ActualModelName, m.ForcedSystemPrompt = actual, actual, ""
 	a := relay.GetAdaptor(m.APIType)
 	if a == nil {
-		return errors.New("unsupported probe adapter")
+		return nil, "unsupported probe adapter"
 	}
 	a.Init(m)
-	list, err := probeListURL(a, m)
+	chat, err := a.GetRequestURL(m)
 	if err != nil {
-		return err
+		return nil, "cannot build provider URL"
 	}
-	if err := probeModelList(c, a, m, list); err != nil {
-		return err
+	u, err := url.Parse(chat)
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return nil, "invalid upstream URL"
 	}
-	port := list.Port()
+	return &providerProbe{c, m, a, u, noRedirectClient(client.HTTPClient)}, ""
+}
+
+func (p *providerProbe) request(stage, method string, endpoint *url.URL, body io.Reader, dst any) string {
+	req, err := http.NewRequestWithContext(p.c.Request.Context(), method, endpoint.String(), body)
+	if err != nil || p.adapter.SetupRequestHeader(p.c, req, p.meta) != nil {
+		return stage + ": cannot build request"
+	}
+	resp, err := p.client.Do(req)
+	if err != nil {
+		if e, ok := err.(net.Error); ok && e.Timeout() {
+			return stage + ": timeout"
+		}
+		return stage + ": connection failed"
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Sprintf("%s: HTTP %d", stage, resp.StatusCode)
+	}
+	const maxBody = 2 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil || len(data) > maxBody || json.Unmarshal(data, dst) != nil {
+		return stage + ": invalid response"
+	}
+	return ""
+}
+
+func (p *providerProbe) listURL() *url.URL {
+	u := *p.chat
+	switch p.meta.APIType {
+	case apitype.OpenAI:
+		if p.meta.ChannelType == channeltype.Azure || !strings.HasSuffix(u.Path, "/chat/completions") {
+			return nil
+		}
+		u.Path = strings.TrimSuffix(u.Path, "/chat/completions") + "/models"
+	case apitype.Anthropic:
+		u.Path = strings.TrimSuffix(u.Path, "/messages") + "/models"
+	case apitype.Gemini:
+		prefix, _, ok := strings.Cut(u.Path, "/models/")
+		if !ok {
+			return nil
+		}
+		u.Path = prefix + "/models"
+	case apitype.Ollama:
+		u.Path = strings.TrimSuffix(u.Path, "/chat") + "/tags"
+	}
+	return &u
+}
+
+// Stop early for candidate membership checks. Discovery visits every page,
+// returning only model IDs in upstream order, never provider response objects.
+func (p *providerProbe) list(target string) ([]string, string) {
+	list := p.listURL()
+	if list == nil {
+		return nil, "unsupported model list"
+	}
+	query := list.Query()
+	ids := make([]string, 0)
+	seen := make(map[string]bool)
+	for pageNumber := 0; pageNumber < 100; pageNumber++ {
+		list.RawQuery = query.Encode()
+		var page struct {
+			Data []struct {
+				ID string `json:"id"`
+			} `json:"data"`
+			Models []struct {
+				Name string `json:"name"`
+			} `json:"models"`
+			Error   any    `json:"error"`
+			HasMore bool   `json:"has_more"`
+			LastID  string `json:"last_id"`
+			Next    string `json:"nextPageToken"`
+		}
+		if reason := p.request("model list", http.MethodGet, list, nil, &page); reason != "" {
+			return nil, reason
+		}
+		if page.Error != nil || (page.Data == nil && page.Models == nil) {
+			return nil, "invalid model list response"
+		}
+		add := func(id string) bool {
+			if target != "" {
+				return id == target
+			}
+			id = strings.TrimSpace(id)
+			if id == "" || (p.meta.APIKey != "" && strings.Contains(id, p.meta.APIKey)) {
+				return false
+			}
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+			return false
+		}
+		for _, item := range page.Data {
+			if add(item.ID) {
+				return nil, ""
+			}
+		}
+		for _, item := range page.Models {
+			if add(strings.TrimPrefix(item.Name, "models/")) {
+				return nil, ""
+			}
+		}
+		switch {
+		case page.Next != "" && page.Next != query.Get("pageToken"):
+			query.Set("pageToken", page.Next)
+		case page.HasMore && page.LastID != "" && page.LastID != query.Get("after_id") && page.LastID != query.Get("after"):
+			if p.meta.APIType == apitype.Anthropic {
+				query.Set("after_id", page.LastID)
+			} else {
+				query.Set("after", page.LastID)
+			}
+		case page.HasMore || page.Next != "":
+			return nil, "invalid model list pagination"
+		case target != "":
+			return nil, "model absent from upstream list"
+		default:
+			return ids, ""
+		}
+	}
+	return nil, "model list page limit exceeded"
+}
+
+func probeVirtualModel(ctx context.Context, ch *model.Channel, actual string) string {
+	ctx, cancel := context.WithTimeout(ctx, virtualProbeTimeout)
+	defer cancel()
+	p, reason := newProviderProbe(ctx, ch, actual)
+	if reason != "" {
+		return reason
+	}
+	if _, reason := p.list(actual); reason != "" {
+		return reason
+	}
+	port := p.chat.Port()
 	if port == "" {
-		port = list.Scheme
+		port = p.chat.Scheme
 	}
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(list.Hostname(), port))
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(p.chat.Hostname(), port))
 	if err != nil {
-		return err
+		return "TCP connection failed"
 	}
 	_ = conn.Close()
+	return p.ping()
+}
 
-	ping := &relaymodel.GeneralOpenAIRequest{Model: actual, MaxTokens: 1, Messages: []relaymodel.Message{{Role: "user", Content: "ping"}}}
-	converted, err := a.ConvertRequest(c, m.Mode, ping)
+func (p *providerProbe) ping() string {
+	ping := &relaymodel.GeneralOpenAIRequest{Model: p.meta.ActualModelName, MaxTokens: 1, Messages: []relaymodel.Message{{Role: "user", Content: "ping"}}}
+	converted, err := p.adapter.ConvertRequest(p.c, p.meta.Mode, ping)
 	if err != nil {
-		return err
+		return "ping conversion failed"
 	}
 	body, err := json.Marshal(converted)
 	if err != nil {
-		return err
-	}
-	resp, err := a.DoRequest(c, m, bytes.NewReader(body))
-	if err != nil {
-		return errors.New("upstream ping failed")
+		return "ping encoding failed"
 	}
 	var reply struct {
 		Error   any `json:"error"`
@@ -84,126 +245,28 @@ func probeVirtualModel(ctx context.Context, ch *model.Channel, actual string) er
 		Candidates []struct{} `json:"candidates"`
 		Message    *struct{}  `json:"message"`
 	}
-	if err := decodeProbeResponse(resp, &reply); err != nil {
-		return err
+	if reason := p.request("ping", http.MethodPost, p.chat, bytes.NewReader(body), &reply); reason != "" {
+		return reason
 	}
 	if reply.Error == nil {
-		switch m.APIType {
+		switch p.meta.APIType {
 		case apitype.OpenAI:
 			if len(reply.Choices) > 0 && reply.Choices[0].Message != nil {
-				return nil
+				return ""
 			}
 		case apitype.Anthropic:
 			if len(reply.Content) > 0 {
-				return nil
+				return ""
 			}
 		case apitype.Gemini:
 			if len(reply.Candidates) > 0 {
-				return nil
+				return ""
 			}
 		case apitype.Ollama:
 			if reply.Message != nil {
-				return nil
+				return ""
 			}
 		}
 	}
-	return errors.New("invalid ping response")
-}
-
-var errUnsupportedList = errors.New("unsupported model list")
-
-func probeListURL(a adaptor.Adaptor, m *meta.Meta) (*url.URL, error) {
-	switch m.APIType {
-	case apitype.OpenAI, apitype.Anthropic, apitype.Gemini, apitype.Ollama:
-	default:
-		return nil, errUnsupportedList
-	}
-	chat, err := a.GetRequestURL(m)
-	if err != nil {
-		return nil, err
-	}
-	u, err := url.Parse(chat)
-	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return nil, errors.New("invalid upstream URL")
-	}
-	switch m.APIType {
-	case apitype.OpenAI:
-		if m.ChannelType == channeltype.Azure || !strings.HasSuffix(u.Path, "/chat/completions") {
-			return nil, errUnsupportedList
-		}
-		u.Path = strings.TrimSuffix(u.Path, "/chat/completions") + "/models"
-	case apitype.Anthropic:
-		u.Path = strings.TrimSuffix(u.Path, "/messages") + "/models"
-	case apitype.Gemini:
-		prefix, _, ok := strings.Cut(u.Path, "/models/")
-		if !ok {
-			return nil, errors.New("invalid Gemini URL")
-		}
-		u.Path = prefix + "/models"
-	case apitype.Ollama:
-		u.Path = strings.TrimSuffix(u.Path, "/chat") + "/tags"
-	}
-	return u, nil
-}
-
-func probeModelList(c *gin.Context, a adaptor.Adaptor, m *meta.Meta, list *url.URL) error {
-	query := list.Query()
-	for {
-		list.RawQuery = query.Encode()
-		req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, list.String(), nil)
-		if err != nil {
-			return err
-		}
-		if err := a.SetupRequestHeader(c, req, m); err != nil {
-			return err
-		}
-		resp, err := client.HTTPClient.Do(req)
-		if err != nil {
-			return errors.New("model list request failed")
-		}
-		var page struct {
-			Data []struct {
-				ID string `json:"id"`
-			} `json:"data"`
-			Models []struct {
-				Name string `json:"name"`
-			} `json:"models"`
-			HasMore bool   `json:"has_more"`
-			LastID  string `json:"last_id"`
-			Next    string `json:"nextPageToken"`
-		}
-		if err := decodeProbeResponse(resp, &page); err != nil {
-			return err
-		}
-		for _, item := range page.Data {
-			if item.ID == m.ActualModelName {
-				return nil
-			}
-		}
-		for _, item := range page.Models {
-			if strings.TrimPrefix(item.Name, "models/") == m.ActualModelName {
-				return nil
-			}
-		}
-		switch {
-		case page.Next != "" && page.Next != query.Get("pageToken"):
-			query.Set("pageToken", page.Next)
-		case page.HasMore && page.LastID != "" && page.LastID != query.Get("after_id") && page.LastID != query.Get("after"):
-			if m.APIType == apitype.Anthropic {
-				query.Set("after_id", page.LastID)
-			} else {
-				query.Set("after", page.LastID)
-			}
-		default:
-			return errors.New("model absent from upstream list")
-		}
-	}
-}
-
-func decodeProbeResponse(resp *http.Response, dst any) error {
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return errors.New("unsuccessful probe status")
-	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(dst)
+	return "invalid ping response"
 }

@@ -12,5 +12,6 @@ cmd.md
 .env
 .api-token
 /one-api
+/uapi
 temp
 .DS_Store
