@@ -45,6 +45,16 @@ docker run --name unique-api -d --restart always -p 3000:3000 -e TZ=Asia/Shangha
 
 同一个令牌用于登录管理后台和配置客户端的 `OPENAI_API_KEY`，请勿分享。环境变量或 `.env` 中指定的非空 `API_TOKEN` 优先，不会覆盖已生成的文件。若要重新生成，先停服、取消手动配置并删除 `.api-token`，再启动服务并更新客户端。
 
+### AI/自动化 CLI
+
+仓库提供独立 `uapi` 程序。构建：`go build -o uapi ./cmd/uapi`（Windows 输出名改为 `uapi.exe`）。发布工作流提供 Windows、macOS、Linux 的 amd64/arm64 二进制和 SHA-256 文件。
+
+先显式配置目标：`uapi config init local --url http://localhost:3000 --token-file .api-token`，之后执行 `uapi config use local`。设置任何 `UAPI_AGENT_*_TOKEN` 后，服务会要求所有管理端点（包括 UI）使用 Agent 凭据，未配置对应 scope 的操作均拒绝；只能改用剩余环境变量配置管理员令牌，或移除所有 Agent token 来恢复普通令牌。Read 只读，Probe 允许可能计费的验证，Write 可修改且能新增候选但不能删除路由，Dangerous 允许删除路由或批量替换。将专用凭据给自动化，并按实际任务只授予所需级别。
+
+使用 `uapi schema` 发现命令和风险；默认先运行只读检查。修改前看 `--dry-run`，确认后才用 `--yes`。`--allow-cost` 才会启动可能产生上游费用的探测或对话。日志/统计仅反映实际保留的记录，不代表未记录请求。`uapi virtual export --file routes.json` 会写入版本；`virtual apply` 拒绝过期导出，冲突后先重新导出并复核。配置仍需在服务端数据库可用时才能修改。
+
+完整命令、权限和安全流程见 [Agent Skill](skills/unique-api/SKILL.md)。
+
 ### 给 OpenCode 配置虚拟模型
 
 1. 在默认主题的「管理渠道」中添加各个上游，填写地址、密钥和该渠道提供的模型。若配置了渠道模型映射，探测和转发都使用映射后的上游名称。

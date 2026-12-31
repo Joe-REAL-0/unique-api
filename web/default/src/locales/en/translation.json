@@ -40,6 +40,7 @@
   "channel": {
     "title": "Channel Management",
     "virtual_models": {
+      "conflict": "Another editor saved changes. Copy your edits, then reopen Virtual Models to review the latest configuration.",
       "priority": "Priority {{number}}",
       "empty": "No virtual models configured. Add one to set up automatic failover.",
       "title": "Virtual Models",

@@ -15,9 +15,13 @@ import (
 )
 
 func authHelper(c *gin.Context, minRole int) {
+	if checkAgent(c) {
+		return
+	}
 	session := sessions.Default(c)
 	if model.SingleTokenMode() {
-		if sessionToken, ok := session.Get(model.SingleTokenSessionKey).(string); ok && tokenMatches(sessionToken) {
+		// An explicit credential takes precedence over a browser cookie.
+		if sessionToken, ok := session.Get(model.SingleTokenSessionKey).(string); ok && c.GetHeader("Authorization") == "" && tokenMatches(sessionToken) {
 			if model.RoleRootUser < minRole {
 				c.JSON(http.StatusOK, gin.H{
 					"success": false,
@@ -33,7 +37,7 @@ func authHelper(c *gin.Context, minRole int) {
 			c.Next()
 			return
 		}
-		if session.Get(model.SingleTokenSessionKey) != nil {
+		if c.GetHeader("Authorization") == "" && session.Get(model.SingleTokenSessionKey) != nil {
 			session.Clear()
 			_ = session.Save()
 		}
@@ -56,7 +60,7 @@ func authHelper(c *gin.Context, minRole int) {
 	role := session.Get("role")
 	id := session.Get("id")
 	status := session.Get("status")
-	if username == nil {
+	if username == nil || c.GetHeader("Authorization") != "" {
 		// Check access token
 		accessToken := c.Request.Header.Get("Authorization")
 		if accessToken == "" {
@@ -128,9 +132,19 @@ func RootAuth() func(c *gin.Context) {
 
 func TokenAuth() func(c *gin.Context) {
 	return func(c *gin.Context) {
-		if model.SingleTokenMode() {
-			_, channelId, ok := ensureSingleToken(c, false)
-			if !ok {
+		agent := checkAgent(c)
+		if c.IsAborted() {
+			return
+		}
+		if agent || model.SingleTokenMode() {
+			var channelId string
+			if !agent {
+				var ok bool
+				_, channelId, ok = ensureSingleToken(c, false)
+				if !ok {
+					return
+				}
+			} else if c.FullPath() == "/v1/models" {
 				return
 			}
 			requestModel, err := getRequestModel(c)
@@ -140,7 +154,11 @@ func TokenAuth() func(c *gin.Context) {
 			}
 			c.Set(ctxkey.RequestModel, requestModel)
 			c.Set(ctxkey.TokenId, model.SingleTokenId)
-			c.Set(ctxkey.TokenName, model.SingleTokenName)
+			if agent {
+				c.Set(ctxkey.TokenName, "agent-"+AgentScope(c))
+			} else {
+				c.Set(ctxkey.TokenName, model.SingleTokenName)
+			}
 			if channelId != "" {
 				c.Set(ctxkey.SpecificChannelId, channelId)
 			}
@@ -226,7 +244,10 @@ func ensureSingleToken(c *gin.Context, legacyJSON bool) (token string, channelId
 		abortWithMessage(c, http.StatusUnauthorized, "API_TOKEN 未配置")
 		return "", "", false
 	}
-	token, channelId = extractTokenAndChannel(c.Request.Header.Get("Authorization"))
+	token = credential(c.GetHeader("Authorization"))
+	if !legacyJSON {
+		token, channelId = extractTokenAndChannel(token)
+	}
 	if token == "" {
 		if legacyJSON {
 			c.JSON(http.StatusOK, gin.H{
@@ -258,26 +279,28 @@ func ensureSingleToken(c *gin.Context, legacyJSON bool) (token string, channelId
 	return token, channelId, true
 }
 
-func extractTokenAndChannel(authHeader string) (token string, channelId string) {
-	token = strings.TrimSpace(authHeader)
-	token = strings.TrimPrefix(token, "Bearer ")
-	token = strings.TrimPrefix(token, "sk-")
-	if token == "" {
-		return "", ""
-	}
-	parts := strings.Split(token, "-")
-	token = parts[0]
-	if len(parts) > 1 {
-		if _, err := strconv.Atoi(parts[1]); err == nil {
-			channelId = parts[1]
+func extractTokenAndChannel(token string) (string, string) {
+	// Match a hyphenated key in full before interpreting a final numeric suffix.
+	if !sameCredential(token, credential(config.GetAPIToken())) {
+		if i := strings.LastIndexByte(token, '-'); i > 0 {
+			if _, err := strconv.Atoi(token[i+1:]); err == nil {
+				return token[:i], token[i+1:]
+			}
 		}
 	}
-	return token, channelId
+	return token, ""
 }
 
 func tokenMatches(token string) bool {
-	expected := model.NormalizeTokenKey(config.GetAPIToken())
-	return model.NormalizeTokenKey(token) != "" && model.NormalizeTokenKey(token) == expected
+	return sameCredential(token, credential(config.GetAPIToken())) && agentTokenLevel(token) == noAgent
+}
+
+// AdminSessionToken never exchanges an agent credential for a root session.
+func AdminSessionToken(raw string) string {
+	if token := credential(raw); tokenMatches(token) {
+		return token
+	}
+	return ""
 }
 
 func shouldCheckModel(c *gin.Context) bool {

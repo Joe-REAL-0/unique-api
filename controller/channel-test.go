@@ -237,6 +237,10 @@ func testChannels(ctx context.Context, notify bool, scope string) error {
 	}
 	go func() {
 		for _, channel := range channels {
+			// A staged channel must not send credentials during a scheduled test.
+			if !notify && channel.Status == model.ChannelStatusManuallyDisabled {
+				continue
+			}
 			isChannelEnabled := channel.Status == model.ChannelStatusEnabled
 			tik := time.Now()
 			testRequest := buildTestRequest("")
@@ -254,7 +258,7 @@ func testChannels(ctx context.Context, notify bool, scope string) error {
 			if isChannelEnabled && monitor.ShouldDisableChannel(openaiErr, -1) {
 				monitor.DisableChannel(channel.Id, channel.Name, err.Error())
 			}
-			if !isChannelEnabled && monitor.ShouldEnableChannel(err, openaiErr) {
+			if channel.Status == model.ChannelStatusAutoDisabled && monitor.ShouldEnableChannel(err, openaiErr) {
 				monitor.EnableChannel(channel.Id, channel.Name)
 			}
 			channel.UpdateResponseTime(milliseconds)

@@ -40,6 +40,7 @@
   "channel": {
     "title": "管理渠道",
     "virtual_models": {
+      "conflict": "配置已被其他客户端修改。请复制未保存的内容，重新打开虚拟模型并核对最新配置。",
       "priority": "优先级 {{number}}",
       "empty": "尚未配置虚拟模型，添加后即可设置自动故障切换。",
       "title": "虚拟模型",

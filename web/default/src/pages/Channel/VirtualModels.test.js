@@ -33,6 +33,7 @@ beforeEach(() => {
     data: {
       success: true,
       data: {
+        version: 'original',
         routes: [
           {
             name: 'auto',
@@ -86,7 +87,7 @@ test('the themed selectors display saved candidates and preserve priority when s
         ],
       },
     ],
-  });
+  }, expect.objectContaining({ headers: { 'If-Match': '"original"' } }));
   expect(showSuccess).toHaveBeenCalled();
 });
 
@@ -112,7 +113,9 @@ test('an empty configuration can be saved to restore the original model list', a
   await click(button('channel.virtual_models.delete'));
   expect(document.body.textContent).toContain('channel.virtual_models.empty');
   await click(button('channel.virtual_models.save'));
-  expect(API.put).toHaveBeenCalledWith('/api/virtual-model/', { routes: [] });
+  expect(API.put).toHaveBeenCalledWith('/api/virtual-model/', { routes: [] },
+    expect.objectContaining({ headers: { 'If-Match': '"original"' } })
+  );
 });
 
 test('failed saves keep the editor open and allow retry', async () => {

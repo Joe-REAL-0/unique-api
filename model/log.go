@@ -155,6 +155,26 @@ func SearchUserLogs(userId int, keyword string) (logs []*Log, err error) {
 	return logs, err
 }
 
+type UsageGroup struct {
+	Label            string `json:"group"`
+	Requests         int64  `json:"requests"`
+	PromptTokens     int64  `json:"prompt_tokens"`
+	CompletionTokens int64  `json:"completion_tokens"`
+	Quota            int64  `json:"quota"`
+}
+
+func GroupUsage(start, end int64, group string) ([]UsageGroup, error) {
+	column := "model_name"
+	if group == "channel" {
+		column = "channel_id"
+	}
+	rows := []UsageGroup{}
+	err := LOG_DB.Model(&Log{}).Where("type = ? AND created_at BETWEEN ? AND ?", LogTypeConsume, start, end).
+		Select(column + " AS label, COUNT(*) AS requests, SUM(prompt_tokens) AS prompt_tokens, SUM(completion_tokens) AS completion_tokens, SUM(quota) AS quota").
+		Group(column).Order(column).Scan(&rows).Error
+	return rows, err
+}
+
 func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string, channel int) (quota int64) {
 	ifnull := "ifnull"
 	if common.UsingPostgreSQL {

@@ -187,27 +187,25 @@ func CacheGetGroupModels(ctx context.Context, group string) ([]string, error) {
 
 var group2model2channels map[string]map[string][]*Channel
 var channelSyncLock sync.RWMutex
+var channelRefreshLock sync.Mutex
 
 func InitChannelCache() {
-	newChannelId2channel := make(map[int]*Channel)
+	// Mutations and the periodic sync can overlap. Publish snapshots in
+	// order so an earlier query cannot restore a deleted or disabled route.
+	channelRefreshLock.Lock()
+	defer channelRefreshLock.Unlock()
 	var channels []*Channel
-	DB.Where("status = ?", ChannelStatusEnabled).Find(&channels)
-	for _, channel := range channels {
-		newChannelId2channel[channel.Id] = channel
-	}
-	var abilities []*Ability
-	DB.Find(&abilities)
-	groups := make(map[string]bool)
-	for _, ability := range abilities {
-		groups[ability.Group] = true
+	if err := DB.Where("status = ?", ChannelStatusEnabled).Find(&channels).Error; err != nil {
+		logger.SysError("failed to refresh channel cache")
+		return
 	}
 	newGroup2model2channels := make(map[string]map[string][]*Channel)
-	for group := range groups {
-		newGroup2model2channels[group] = make(map[string][]*Channel)
-	}
 	for _, channel := range channels {
 		groups := strings.Split(channel.Group, ",")
 		for _, group := range groups {
+			if newGroup2model2channels[group] == nil {
+				newGroup2model2channels[group] = make(map[string][]*Channel)
+			}
 			models := strings.Split(channel.Models, ",")
 			for _, model := range models {
 				if _, ok := newGroup2model2channels[group][model]; !ok {
